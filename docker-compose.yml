@@ -24,6 +24,8 @@ x-app-env: &app-env
   APP_PUBLIC_ORIGIN: https://exam.localhost
   APP_FILES_ORIGIN: https://files.exam.localhost
   APP_LIVE_ORIGIN: wss://live.exam.localhost
+  APP_BOOTSTRAP_ADMIN_EMAIL: ${APP_BOOTSTRAP_ADMIN_EMAIL:-}
+  APP_BOOTSTRAP_ADMIN_PASSWORD: ${APP_BOOTSTRAP_ADMIN_PASSWORD:-}
   TZ: UTC
 
 services:

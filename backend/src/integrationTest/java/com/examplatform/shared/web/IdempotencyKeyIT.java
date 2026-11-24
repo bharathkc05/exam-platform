@@ -12,6 +12,8 @@ import com.examplatform.shared.security.JwtService;
 import com.examplatform.shared.security.Role;
 import com.examplatform.support.IntegrationTestSupport;
 import com.examplatform.support.TestEndpoints;
+import com.examplatform.support.TestIdentities;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import jakarta.servlet.http.Cookie;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +35,7 @@ class IdempotencyKeyIT extends IntegrationTestSupport {
     @Autowired JwtService jwt;
     @Autowired UuidV7 ids;
     @Autowired JsonMapper json;
+    @Autowired JdbcClient jdbc;
 
     private MockMvc mvc;
     private Cookie access;
@@ -40,7 +43,8 @@ class IdempotencyKeyIT extends IntegrationTestSupport {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(context).apply(SecurityMockMvcConfigurers.springSecurity()).build();
-        access = new Cookie(AuthCookies.ACCESS_TOKEN, jwt.issue(ids.next(), Role.PROCTOR, "sid"));
+        access = new Cookie(AuthCookies.ACCESS_TOKEN,
+                jwt.issue(TestIdentities.persistUser(jdbc, ids, Role.PROCTOR), Role.PROCTOR, "sid"));
     }
 
     private MockHttpServletRequestBuilder echo(String key, String body) {

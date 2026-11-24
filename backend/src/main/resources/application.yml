@@ -60,6 +60,11 @@ spring:
       fail-fast: false
       modify-topic-configs: false
 
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 3MB
+
 server:
   shutdown: graceful
   forward-headers-strategy: native
@@ -104,3 +109,8 @@ app:
     min-insync-replicas: ${KAFKA_MIN_INSYNC_REPLICAS:1}
   outbox:
     relay-enabled: true
+  bootstrap:
+    # Optional first ADMIN (created only while no ADMIN exists). Secrets come from the environment.
+    admin-email: ${APP_BOOTSTRAP_ADMIN_EMAIL:}
+    admin-name: ${APP_BOOTSTRAP_ADMIN_NAME:Administrator}
+    admin-password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:}

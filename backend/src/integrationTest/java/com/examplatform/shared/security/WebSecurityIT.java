@@ -12,6 +12,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.examplatform.shared.ids.UuidV7;
 import com.examplatform.support.IntegrationTestSupport;
+import com.examplatform.support.TestIdentities;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import jakarta.servlet.http.Cookie;
 import java.time.Clock;
 import java.time.Duration;
@@ -35,6 +37,7 @@ class WebSecurityIT extends IntegrationTestSupport {
     @Autowired JwtProperties jwtProperties;
     @Autowired UuidV7 ids;
     @Autowired Clock clock;
+    @Autowired JdbcClient jdbc;
 
     private MockMvc mvc;
 
@@ -44,7 +47,8 @@ class WebSecurityIT extends IntegrationTestSupport {
     }
 
     private Cookie accessCookie(Role role) {
-        return new Cookie(AuthCookies.ACCESS_TOKEN, jwt.issue(ids.next(), role, "sid-" + UUID.randomUUID()));
+        UUID userId = TestIdentities.persistUser(jdbc, ids, role);
+        return new Cookie(AuthCookies.ACCESS_TOKEN, jwt.issue(userId, role, "sid-" + UUID.randomUUID()));
     }
 
     @Test

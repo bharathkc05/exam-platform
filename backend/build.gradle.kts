@@ -75,6 +75,7 @@ testing {
                 implementation("org.springframework.boot:spring-boot-starter-test")
                 implementation("org.springframework.boot:spring-boot-testcontainers")
                 implementation("org.springframework.security:spring-security-test")
+                implementation("org.springframework.modulith:spring-modulith-starter-test")
                 implementation("org.testcontainers:testcontainers-junit-jupiter")
                 implementation("org.testcontainers:testcontainers-postgresql")
                 implementation("org.testcontainers:testcontainers-kafka")

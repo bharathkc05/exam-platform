@@ -1753,7 +1753,7 @@ Partition maintenance (`PartitionMaintenanceJob`, leader, daily 02:10 IST):
 | `judge0:leases:run` / `judge0:leases:submit` | ZSET | shared.coordination | member leaseId, score expiryMillis | leases expire 120 s; Lua acquire removes expired then checks `ZCARD < permits` | Global Judge0 concurrency cap |
 | `risk:{attemptId}` | Hash | proctoring | score, band, lastFlagCode, lastFlagAt | attempt hard close + 1 d | Live tiles |
 | `live:exam:{examId}` | Hash | proctoring | attemptId → tile JSON (state, band, media, connection) | exam hard close + 1 d | Live grid initial load |
-| `user:tva:{userId}` | String | identity | tokensValidAfter epoch | 1 h (falls back to PG) | Fast access-token revocation check |
+| `user:tva:{userId}` | String | identity | tokensValidAfter epoch millis (compared with `iat_ms`) | 1 h (falls back to PG) | Fast access-token revocation check |
 | `shedlock:examplatform:{name}` | String | shared.coordination | lock holder | job-specific lockAtMostFor | Leader jobs (relay, schedulers) |
 | `idem:{userId}:{key}` | String | shared.web | in-progress marker | 60 s | Concurrent duplicate request guard (result stored in PG) |
 | `ws:fanout` | Pub/Sub channel | shared.messaging | `{destination, userId?, payload}` | — | Cross-node STOMP delivery |
@@ -1802,6 +1802,7 @@ Effective Judge0 concurrency = `min(Σ consumer threads, semaphore permits)`, wh
 
 | Method & path | Roles | Notes |
 |---|---|---|
+| GET `/api/auth/csrf` | public | 204; issues the `XSRF-TOKEN` cookie before the first state-changing call (added M2) |
 | POST `/api/auth/login` | public | Sets `access_token` (15 min) + `refresh_token` (8 h, path `/api/auth`) cookies; rate-limited |
 | POST `/api/auth/refresh` | cookie | Rotates refresh token; reuse of a rotated token revokes the whole family |
 | POST `/api/auth/logout` | any | Revokes family, clears cookies |
@@ -1812,6 +1813,9 @@ Effective Judge0 concurrency = `min(Σ consumer threads, semaphore permits)`, wh
 | POST `/api/admin/cohorts` · PUT `/api/admin/cohorts/{id}/members` | ADMIN | |
 | POST `/api/me/privacy-requests` · GET `/api/me/privacy-requests` | STUDENT | EXPORT / ERASURE |
 | GET `/api/admin/privacy-requests` | ADMIN | SLA view |
+| GET `/api/admin/users?cursor=&limit=&role=&status=&q=` · GET `/api/admin/users/{id}` | ADMIN | Cursor-paginated list and detail (added M2) |
+| POST `/api/admin/users/{id}/action-links` | ADMIN | `{purpose: INVITE | PASSWORD_RESET}` → `{url, expiresAt}`; in-app link generation (PRD USR-2), token in the URL fragment (added M2) |
+| GET `/api/admin/cohorts` · GET `/api/admin/cohorts/{id}` | ADMIN | List with member counts; detail with members (added M2) |
 
 **assessment**
 
@@ -1920,7 +1924,7 @@ Fan-out:
 
 ### 6.4 Security flow
 
-1. Login sets the `access_token` (JWT, ES256, claims `sub`, `role`, `iat`, `exp`, `sid`) and `refresh_token` (opaque random, stored hashed) cookies, both `HttpOnly; Secure; SameSite=Strict`, plus a readable `XSRF-TOKEN` cookie.
+1. Login sets the `access_token` (JWT, ES256, claims `sub`, `role`, `iat`, `iat_ms`, `exp`, `sid`; `iat_ms` is the millisecond issue time used for revocation checks because `iat` only has seconds precision) and `refresh_token` (opaque random, stored hashed) cookies, both `HttpOnly; Secure; SameSite=Strict`, plus a readable `XSRF-TOKEN` cookie.
 2. `CookieJwtAuthFilter` validates the signature and expiry, and rejects the token if `iat < tokensValidAfter` (Redis `user:tva`, falling back to PG). It then builds a `CurrentUser`.
 3. A 401 with code `TOKEN_EXPIRED` triggers the SPA's single-flight refresh, then a retry.
 4. Refresh rotation uses reuse detection: presenting a revoked token revokes its family.

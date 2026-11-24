@@ -38,6 +38,9 @@ MINIO_ROOT_PASSWORD=$(secret)
 MINIO_APP_ACCESS_KEY=exam-app
 MINIO_APP_SECRET_KEY=$(secret)
 S3_ACCESS_KEY=exam-app
+# First ADMIN, created on startup only while no ADMIN exists (log in, then change it via a reset link).
+APP_BOOTSTRAP_ADMIN_EMAIL=admin@exam.localhost
+APP_BOOTSTRAP_ADMIN_PASSWORD=$(secret)
 JWT_SIGNING_KEY_PEM="$private_key
 $public_key"
 EOF

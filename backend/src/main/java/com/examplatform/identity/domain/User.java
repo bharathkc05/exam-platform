@@ -1,0 +1,313 @@
+package com.examplatform.identity.domain;
+
+import com.examplatform.shared.security.Role;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * A platform account (PRD §2, §5.1–5.2). Owns its credentials state: status, password hash, lockout counters
+ * and {@code tokensValidAfter}, the instant before which every issued access token is rejected
+ * (ARCHITECTURE §6.4.2). Any change that must invalidate live sessions moves that instant forward.
+ */
+@Entity
+@Table(schema = "identity", name = "users")
+public class User {
+
+    /** PRD AUTH-5: lock after this many consecutive failures. */
+    public static final int MAX_FAILED_LOGINS = 5;
+    public static final Duration LOCKOUT = Duration.ofMinutes(15);
+
+    @Id
+    private UUID id;
+
+    @Column(nullable = false)
+    private String email;
+
+    @Column(name = "full_name", nullable = false)
+    private String fullName;
+
+    @Column(name = "external_id")
+    private String externalId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private Role role;
+
+    @Column(name = "password_hash")
+    private String passwordHash;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private UserStatus status;
+
+    @Column(name = "default_extra_time_pct", nullable = false)
+    private short defaultExtraTimePct;
+
+    @Column(name = "default_accessibility_mode", nullable = false)
+    private boolean defaultAccessibilityMode;
+
+    @Column(name = "tokens_valid_after", nullable = false)
+    private Instant tokensValidAfter;
+
+    @Column(name = "failed_login_count", nullable = false)
+    private int failedLoginCount;
+
+    @Column(name = "locked_until")
+    private Instant lockedUntil;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    @Version
+    private Long version;
+
+    protected User() {
+    }
+
+    private User(UUID id, String email, String fullName, String externalId, Role role, Instant now) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.email = normalizeEmail(email);
+        this.fullName = requireText(fullName, "fullName");
+        this.externalId = blankToNull(externalId);
+        this.role = Objects.requireNonNull(role, "role");
+        this.status = UserStatus.INVITED;
+        this.tokensValidAfter = now.truncatedTo(ChronoUnit.MILLIS);
+        this.createdAt = now;
+        this.updatedAt = now;
+    }
+
+    /** A new account awaiting invite acceptance (PRD USR-2). */
+    public static User invite(UUID id, String email, String fullName, String externalId, Role role, Instant now) {
+        return new User(id, email, fullName, externalId, role, now);
+    }
+
+    /** A directly provisioned, already active account (bootstrap admin). */
+    public static User provisionActive(UUID id, String email, String fullName, Role role, String passwordHash,
+                                       Instant now) {
+        User user = new User(id, email, fullName, null, role, now);
+        user.passwordHash = requireText(passwordHash, "passwordHash");
+        user.status = UserStatus.ACTIVE;
+        return user;
+    }
+
+    public static String normalizeEmail(String email) {
+        return requireText(email, "email").trim().toLowerCase(Locale.ROOT);
+    }
+
+    // ---- credentials -------------------------------------------------------------------------------------
+
+    /** Invite acceptance: sets the first password and activates the account. */
+    public void acceptInvite(String newPasswordHash, Instant now) {
+        if (status != UserStatus.INVITED) {
+            throw new IdentityRuleViolation("only invited users can accept an invite (status " + status + ")");
+        }
+        this.passwordHash = requireText(newPasswordHash, "passwordHash");
+        this.status = UserStatus.ACTIVE;
+        resetLockout();
+        touch(now);
+    }
+
+    /** Password reset: replaces the password and invalidates every live session. */
+    public void resetPassword(String newPasswordHash, Instant now) {
+        if (status != UserStatus.ACTIVE) {
+            throw new IdentityRuleViolation("only active users can reset their password (status " + status + ")");
+        }
+        this.passwordHash = requireText(newPasswordHash, "passwordHash");
+        resetLockout();
+        revokeSessions(now);
+        touch(now);
+    }
+
+    /** Whether a password check may even be attempted now (PRD AUTH-1, AUTH-5). */
+    public boolean canAttemptLogin(Instant now) {
+        return status == UserStatus.ACTIVE && passwordHash != null && !isLocked(now);
+    }
+
+    public boolean isLocked(Instant now) {
+        return lockedUntil != null && now.isBefore(lockedUntil);
+    }
+
+    /** @return {@code true} if this failure locked the account */
+    public boolean recordFailedLogin(Instant now) {
+        failedLoginCount++;
+        touch(now);
+        if (failedLoginCount >= MAX_FAILED_LOGINS) {
+            lockedUntil = now.plus(LOCKOUT);
+            failedLoginCount = 0;
+            return true;
+        }
+        return false;
+    }
+
+    public void recordSuccessfulLogin(Instant now) {
+        if (failedLoginCount != 0 || lockedUntil != null) {
+            resetLockout();
+            touch(now);
+        }
+    }
+
+    // ---- administration ----------------------------------------------------------------------------------
+
+    /** @return {@code true} if the role changed; sessions carrying the old role are revoked */
+    public boolean changeRole(Role newRole, Instant now) {
+        Objects.requireNonNull(newRole, "role");
+        if (newRole == role) {
+            return false;
+        }
+        requireNotAnonymized();
+        this.role = newRole;
+        revokeSessions(now);
+        touch(now);
+        return true;
+    }
+
+    /** PRD AUTH-7: deactivation blocks login and revokes every session. */
+    public void deactivate(Instant now) {
+        if (status != UserStatus.ACTIVE && status != UserStatus.INVITED) {
+            throw new IdentityRuleViolation("cannot deactivate a user in status " + status);
+        }
+        this.status = UserStatus.DEACTIVATED;
+        revokeSessions(now);
+        touch(now);
+    }
+
+    /** Back to ACTIVE if a password was ever set, otherwise back to INVITED. */
+    public void reactivate(Instant now) {
+        if (status != UserStatus.DEACTIVATED) {
+            throw new IdentityRuleViolation("only deactivated users can be reactivated (status " + status + ")");
+        }
+        this.status = passwordHash == null ? UserStatus.INVITED : UserStatus.ACTIVE;
+        resetLockout();
+        touch(now);
+    }
+
+    public void updateProfile(String newFullName, String newExternalId, Instant now) {
+        requireNotAnonymized();
+        this.fullName = requireText(newFullName, "fullName");
+        this.externalId = blankToNull(newExternalId);
+        touch(now);
+    }
+
+    /** PRD USR-4: profile default accommodation that pre-fills per-exam accommodations. */
+    public void setAccommodationDefaults(int extraTimePct, boolean accessibilityMode, Instant now) {
+        if (extraTimePct < 0 || extraTimePct > 100) {
+            throw new IdentityRuleViolation("default extra time must be within 0..100 %");
+        }
+        requireNotAnonymized();
+        this.defaultExtraTimePct = (short) extraTimePct;
+        this.defaultAccessibilityMode = accessibilityMode;
+        touch(now);
+    }
+
+    /** True if an access token issued at {@code issuedAt} predates the latest session revocation. */
+    public boolean revokes(Instant issuedAt) {
+        return issuedAt.isBefore(tokensValidAfter);
+    }
+
+    // ---- helpers -----------------------------------------------------------------------------------------
+
+    private void revokeSessions(Instant now) {
+        // Millisecond precision matches the JWT iat_ms claim: tokens minted before this instant are revoked, tokens
+        // minted afterwards (e.g. a fresh login) are not.
+        Instant cutoff = now.truncatedTo(ChronoUnit.MILLIS);
+        if (cutoff.isAfter(tokensValidAfter)) {
+            tokensValidAfter = cutoff;
+        }
+    }
+
+    private void resetLockout() {
+        failedLoginCount = 0;
+        lockedUntil = null;
+    }
+
+    private void requireNotAnonymized() {
+        if (status == UserStatus.ANONYMIZED) {
+            throw new IdentityRuleViolation("anonymized users cannot be modified");
+        }
+    }
+
+    private void touch(Instant now) {
+        this.updatedAt = now;
+    }
+
+    private static String requireText(String value, String name) {
+        if (value == null || value.isBlank()) {
+            throw new IdentityRuleViolation(name + " must not be blank");
+        }
+        return value.trim();
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    // ---- accessors ---------------------------------------------------------------------------------------
+
+    public UUID id() {
+        return id;
+    }
+
+    public String email() {
+        return email;
+    }
+
+    public String fullName() {
+        return fullName;
+    }
+
+    public String externalId() {
+        return externalId;
+    }
+
+    public Role role() {
+        return role;
+    }
+
+    public String passwordHash() {
+        return passwordHash;
+    }
+
+    public UserStatus status() {
+        return status;
+    }
+
+    public int defaultExtraTimePct() {
+        return defaultExtraTimePct;
+    }
+
+    public boolean defaultAccessibilityMode() {
+        return defaultAccessibilityMode;
+    }
+
+    public Instant tokensValidAfter() {
+        return tokensValidAfter;
+    }
+
+    public Instant createdAt() {
+        return createdAt;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        return this == o || (o instanceof User other && id != null && id.equals(other.id));
+    }
+
+    @Override
+    public int hashCode() {
+        return User.class.hashCode();
+    }
+}
