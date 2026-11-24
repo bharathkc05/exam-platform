@@ -30,6 +30,7 @@ Each decision below refines the mandate. They are binding.
 | AD-17 | Diagrams: topology and module maps in **Mermaid** (renders natively on GitHub); class and sequence diagrams in **PlantUML** as mandated. CI renders the PlantUML to SVG under `docs/diagrams/`. | GitHub does not render PlantUML inline. |
 | AD-18 | Spring Modulith is used for **structure verification, documentation and `@ApplicationModuleTest`**. Its event-publication registry is **not** used for integration events: there is exactly one outbox, owned by `shared.outbox`. | Two outbox mechanisms would split delivery guarantees and confuse ops. |
 | AD-19 | The **MinIO Java SDK is the only object-storage client** (presigned POST policies, presigned GET, HEAD, prefix delete); AWS SDK v2 is not used. MinIO stopped publishing community images and archived its repository (2025), so `minio` and `mc` are **built from pinned source tags** (`deploy/minio/Dockerfile`: `RELEASE.2025-10-15T17-29-55Z` / `RELEASE.2025-08-13T08-35-41Z`). The same image serves compose and the Testcontainers suite. | One S3 client instead of two; reproducible dev/test infrastructure without depending on unpublished upstream images. Revisit (S3-compatible replacement) before production. |
+| AD-20 | POOL slots are filled by **bipartite matching** (Kuhn augmenting paths) over each pool's candidates in seeded-shuffle order, keyed by question **lineage**, with FIXED lineages excluded. The same check decides pool sufficiency at save and freeze. A paper gives at most 500 questions per attempt. | Greedy sampling can fail on overlapping pools even when a repeat-free assignment exists (PRD SNP-1, F2). Matching is exact, deterministic for a seed, and still random-looking. |
 
 ---
 
@@ -414,6 +415,8 @@ public record McqPayload(SelectionMode mode, List<McqOption> options) implements
 
 `Question.type` is derived from `payload.type()` on every write. A DB CHECK constraint (Section 5) keeps the column and `payload->>'kind'` consistent.
 
+Stems are Markdown, stored as text (at most 20 000 characters) and rendered by the client with raw HTML disabled, so no HTML reaches the DOM. CSP is the second line of defense; there is no server-side HTML sanitizer. MCQ option IDs are assigned by the server when omitted and kept across versions. Examiner-facing DTOs (`assessment.application.PayloadDto`) mirror the payload so controllers never touch `assessment.domain` (Section 2.4, rule 3).
+
 ### 3.2 Grading (assessment) — Strategy + Java 21 record patterns
 
 ```plantuml
@@ -487,6 +490,8 @@ final class GradingEngine {
 ```
 
 `TimeBoundedRegex` wraps the input in a `CharSequence` whose `charAt` checks a deadline (50 ms) and throws. This is the standard way to bound `java.util.regex` backtracking (PRD:GRD-2).
+
+Authoring-time checks (`RegexSafetyChecker`, PRD:QB-3) reject patterns over 200 characters, patterns that do not compile, back-references, and nested quantifiers such as `(a+)+`. They then run timed adversarial probes of up to 500 characters (the maximum answer length). Measured on Java 21: the JDK memoizes simple greedy loops, so the classic `(a+)+b` runs in linear time, but counted groups such as `(.*a){12}` are still polynomial of high degree. The timed probes are therefore the effective guard on this JVM, and the static rule is an engine-independent safety net.
 
 ### 3.3 Paper aggregate (assessment)
 
@@ -1821,7 +1826,7 @@ Effective Judge0 concurrency = `min(Σ consumer threads, semaphore permits)`, wh
 
 | Method & path | Roles | Notes |
 |---|---|---|
-| GET/POST `/api/banks` | EXAMINER | |
+| GET/POST `/api/banks` | EXAMINER | Every examiner can read every bank and use it in pools (shared library); only the owner adds or changes its questions. GET `/api/banks/{id}` and GET `/api/banks/{id}/questions?status=&type=&tag=&currentOnly=&q=&cursor=&limit=` added in M3 |
 | POST `/api/banks/{bankId}/questions` | EXAMINER | Body: `{stem, difficulty, tags, defaultMarks, payload:{kind,…}}` → DRAFT v1 |
 | PUT `/api/questions/{id}` | EXAMINER | DRAFT only (409 otherwise) |
 | POST `/api/questions/{id}/publish` | EXAMINER | Runs validator; flips `is_current` |
@@ -1829,8 +1834,9 @@ Effective Judge0 concurrency = `min(Σ consumer threads, semaphore permits)`, wh
 | POST `/api/questions/{id}/archive` | EXAMINER | |
 | PUT `/api/questions/{id}/hidden-tests` | EXAMINER | CODE drafts only |
 | GET `/api/questions/{id}/preview?seed=` | EXAMINER | Candidate rendering incl. shuffle |
+| GET `/api/questions/{id}` · GET `/api/questions/lineage/{lineageId}` | EXAMINER | Version detail and history (added M3) |
 | POST `/api/banks/{id}/import` · GET `/api/banks/{id}/export` | EXAMINER | JSON, validated per item |
-| POST `/api/papers` · PUT `/api/papers/{id}` · POST `/api/papers/{id}/validate` | EXAMINER | Pool sufficiency report |
+| POST `/api/papers` · PUT `/api/papers/{id}` · POST `/api/papers/{id}/validate` | EXAMINER | Pool sufficiency report . Papers are visible to their owner only (others get 404); GET `/api/papers` and GET `/api/papers/{id}` added in M3 |
 
 **delivery**
 
