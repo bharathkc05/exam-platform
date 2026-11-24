@@ -23,6 +23,19 @@ public final class ErrorCodes {
     public static final String SERVICE_UNAVAILABLE = "SERVICE_UNAVAILABLE";
     public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
 
+    // identity (M2)
+    public static final String INVALID_CREDENTIALS = "INVALID_CREDENTIALS";
+    public static final String REFRESH_TOKEN_INVALID = "REFRESH_TOKEN_INVALID";
+    public static final String ACTION_TOKEN_INVALID = "ACTION_TOKEN_INVALID";
+    public static final String WEAK_PASSWORD = "WEAK_PASSWORD";
+    public static final String EMAIL_TAKEN = "EMAIL_TAKEN";
+    public static final String EXTERNAL_ID_TAKEN = "EXTERNAL_ID_TAKEN";
+    public static final String COHORT_CODE_TAKEN = "COHORT_CODE_TAKEN";
+    public static final String COHORT_MEMBER_NOT_STUDENT = "COHORT_MEMBER_NOT_STUDENT";
+    public static final String IMPORT_HAS_ERRORS = "IMPORT_HAS_ERRORS";
+    public static final String SELF_MODIFICATION_FORBIDDEN = "SELF_MODIFICATION_FORBIDDEN";
+    public static final String INVALID_STATE_TRANSITION = "INVALID_STATE_TRANSITION";
+
     private ErrorCodes() {
     }
 

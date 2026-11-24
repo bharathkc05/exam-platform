@@ -28,12 +28,18 @@ import org.springframework.stereotype.Component;
 
 /**
  * Issues and verifies ES256 access tokens (PRD AUTH-2, ARCHITECTURE §6.4). Claims: {@code sub} (userId),
- * {@code role}, {@code sid} (login session), {@code iat}, {@code exp}.
+ * {@code role}, {@code sid} (login session), {@code iat}, {@code iat_ms}, {@code exp}.
  */
 @Component
 public final class JwtService {
 
     public static final Duration ACCESS_TOKEN_TTL = Duration.ofMinutes(15);
+
+    /**
+     * Millisecond issue time. The registered {@code iat} claim has seconds precision, which would let a token minted
+     * in the same second as a revocation survive it; revocation checks compare against this claim instead.
+     */
+    static final String ISSUED_AT_MILLIS = "iat_ms";
 
     private static final Pattern PEM_BLOCK =
             Pattern.compile("-----BEGIN ([A-Z ]+)-----([A-Za-z0-9+/=\\s]+)-----END \\1-----");
@@ -79,11 +85,13 @@ public final class JwtService {
     }
 
     public String issue(UUID userId, Role role, String sessionId) {
-        Instant issuedAt = clock.instant().truncatedTo(ChronoUnit.SECONDS);
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+        Instant issuedAt = now.truncatedTo(ChronoUnit.SECONDS);
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
                 .subject(userId.toString())
                 .claim("role", role.name())
                 .claim("sid", sessionId)
+                .claim(ISSUED_AT_MILLIS, now.toEpochMilli())
                 .issueTime(Date.from(issuedAt))
                 .expirationTime(Date.from(issuedAt.plus(ACCESS_TOKEN_TTL)))
                 .build();
@@ -118,7 +126,9 @@ public final class JwtService {
             }
             CurrentUser user = new CurrentUser(
                     UUID.fromString(claims.getSubject()), Role.valueOf(role), sid, exp.toInstant());
-            return new Valid(user, iat.toInstant());
+            Long issuedAtMillis = claims.getLongClaim(ISSUED_AT_MILLIS);
+            Instant issuedAt = issuedAtMillis != null ? Instant.ofEpochMilli(issuedAtMillis) : iat.toInstant();
+            return new Valid(user, issuedAt);
         } catch (ParseException | JOSEException | IllegalArgumentException e) {
             return new Invalid("malformed token");
         }

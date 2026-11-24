@@ -6,7 +6,9 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -32,7 +34,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    /** Paths that are reachable without authentication. Modules add theirs here with the endpoint. */
+    /** Infrastructure paths reachable without authentication; modules contribute theirs as {@link PublicPaths} beans. */
     private static final String[] PUBLIC_PATHS = {
             "/actuator/health", "/actuator/health/**", "/actuator/info", "/actuator/prometheus", "/error"
     };
@@ -42,7 +44,12 @@ public class SecurityConfig {
                                     List<AccessTokenRevocationCheck> revocationChecks,
                                     ProblemAuthHandlers problemHandlers,
                                     IdempotencyKeyFilter idempotencyKeyFilter,
-                                    WebSecurityProperties webProps) throws Exception {
+                                    WebSecurityProperties webProps,
+                                    List<PublicPaths> modulePublicPaths) throws Exception {
+        String[] publicPaths = Stream.concat(
+                        Arrays.stream(PUBLIC_PATHS),
+                        modulePublicPaths.stream().flatMap(p -> p.patterns().stream()))
+                .toArray(String[]::new);
         CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
         csrfRepository.setCookieName(AuthCookies.CSRF_COOKIE);
         csrfRepository.setHeaderName(AuthCookies.CSRF_HEADER);
@@ -56,7 +63,7 @@ public class SecurityConfig {
                 .requestCache(r -> r.disable())
                 .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfRepository))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(PUBLIC_PATHS).permitAll()
+                        .requestMatchers(publicPaths).permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint(problemHandlers)

@@ -35,6 +35,14 @@ class JwtServiceTest {
     }
 
     @Test
+    @DisplayName("ARCH §6.4.2: the verified issue time has millisecond precision (iat_ms), not the seconds of iat")
+    void millisecondIssueTime() {
+        clock.advance(java.time.Duration.ofMillis(345));
+        String token = jwt.issue(userId, Role.STUDENT, "sid");
+        assertThat(((JwtService.Valid) jwt.verify(token)).issuedAt()).isEqualTo(Instant.parse("2026-11-24T10:00:00.345Z"));
+    }
+
+    @Test
     @DisplayName("AUTH-2: access tokens expire after exactly 15 minutes")
     void expiresAfterFifteenMinutes() {
         String token = jwt.issue(userId, Role.STUDENT, "sid");
