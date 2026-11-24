@@ -1,0 +1,5 @@
+# Profile used inside docker compose: JSON logs for the exam-day log pipeline (PRD NFR-11).
+logging:
+  structured:
+    format:
+      console: ecs

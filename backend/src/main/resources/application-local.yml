@@ -1,0 +1,13 @@
+# Profile for `./gradlew bootRun --args='--spring.profiles.active=local'` against the compose infra.
+# Secrets still come from the environment (source the generated .env); nothing secret is committed here.
+app:
+  web:
+    public-origin: http://localhost:5173
+    files-origin: http://localhost:9000
+    live-origin: ws://localhost:7880
+  storage:
+    internal-endpoint: http://localhost:9000
+    public-endpoint: http://localhost:9000
+spring:
+  kafka:
+    bootstrap-servers: localhost:9094
