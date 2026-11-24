@@ -36,8 +36,11 @@ class ProblemDetailsAdvice extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ProblemDetail> api(ApiException e) {
-        return ResponseEntity.status(e.status())
-                .body(Problems.of(e.status(), e.code(), e.getMessage(), e.currentState()));
+        ProblemDetail problem = Problems.of(e.status(), e.code(), e.getMessage(), e.currentState());
+        if (e instanceof ValidationFailedException invalid) {
+            problem.setProperty("errors", invalid.errors());
+        }
+        return ResponseEntity.status(e.status()).body(problem);
     }
 
     /** A lost optimistic-lock race that no service translated; services should add {@code currentState}. */

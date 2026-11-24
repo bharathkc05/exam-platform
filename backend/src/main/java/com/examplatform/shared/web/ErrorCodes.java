@@ -36,6 +36,11 @@ public final class ErrorCodes {
     public static final String SELF_MODIFICATION_FORBIDDEN = "SELF_MODIFICATION_FORBIDDEN";
     public static final String INVALID_STATE_TRANSITION = "INVALID_STATE_TRANSITION";
 
+    // assessment (M3)
+    public static final String QUESTION_NOT_DRAFT = "QUESTION_NOT_DRAFT";
+    public static final String PAPER_FROZEN = "PAPER_FROZEN";
+    public static final String PAPER_NOT_PUBLISHABLE = "PAPER_NOT_PUBLISHABLE";
+
     private ErrorCodes() {
     }
 
