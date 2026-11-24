@@ -1,0 +1,150 @@
+# P1 core topology (ARCHITECTURE §6.5). Judge0 (P3, profile "code"), LiveKit (P4, profile "live") and the
+# observability stack (M9, profile "observability") are added with the milestones that need them.
+# Secrets come from .env (generate with deploy/scripts/gen-dev-env.sh); nothing secret is committed.
+name: examplatform
+
+x-app-env: &app-env
+  SPRING_PROFILES_ACTIVE: docker
+  SERVER_PORT: "8080"
+  DB_URL: jdbc:postgresql://postgres:5432/exam
+  DB_APP_USER: exam_app
+  DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+  DB_OWNER_USER: exam_owner
+  DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  S3_INTERNAL_ENDPOINT: http://minio:9000
+  S3_PUBLIC_ENDPOINT: https://files.exam.localhost
+  S3_ACCESS_KEY: ${MINIO_APP_ACCESS_KEY}
+  S3_SECRET_KEY: ${MINIO_APP_SECRET_KEY}
+  S3_EVIDENCE_BUCKET: evidence
+  S3_REPORTS_BUCKET: reports
+  JWT_SIGNING_KEY_PEM: ${JWT_SIGNING_KEY_PEM}
+  APP_PUBLIC_ORIGIN: https://exam.localhost
+  APP_FILES_ORIGIN: https://files.exam.localhost
+  APP_LIVE_ORIGIN: wss://live.exam.localhost
+  TZ: UTC
+
+services:
+  proxy:
+    image: caddy:2.10
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./frontend/dist:/srv/spa:ro
+      - caddy-data:/data
+    depends_on: [app]
+    networks: [public, backend]
+
+  app:
+    build: ./backend
+    image: examplatform/app:dev
+    environment: *app-env
+    deploy:
+      replicas: 2
+      resources: { limits: { cpus: "4", memory: 8g } }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health/readiness"]
+      interval: 10s
+      retries: 12
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      minio-init: { condition: service_completed_successfully }
+    networks: [backend, egress]
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: exam
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
+      TZ: UTC
+    command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=1GB", "-c", "timezone=UTC"]
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./deploy/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d exam"]
+      interval: 5s
+      retries: 20
+    networks: [backend]
+
+  redis:
+    image: redis:7.4
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "1gb", "--maxmemory-policy", "noeviction"]
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+    networks: [backend]
+
+  kafka:
+    image: apache/kafka:4.1.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      # PLAINTEXT serves containers; HOST serves a locally run app via the dev override (localhost:9094).
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,HOST://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,HOST://localhost:9094
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes: [kafka-data:/var/lib/kafka/data]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      retries: 20
+    networks: [backend]
+
+  minio:
+    # Community images are no longer published; built from a pinned source tag (AD-19).
+    build: ./deploy/minio
+    image: examplatform/minio:2025-10-15
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes: [minio-data:/data]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      retries: 20
+    networks: [backend]
+
+  minio-init:
+    image: examplatform/minio:2025-10-15
+    depends_on:
+      minio: { condition: service_healthy }
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_APP_ACCESS_KEY: ${MINIO_APP_ACCESS_KEY}
+      MINIO_APP_SECRET_KEY: ${MINIO_APP_SECRET_KEY}
+    entrypoint: ["/bin/sh", "/init/minio-init.sh"]
+    volumes: [./deploy/minio:/init:ro]
+    networks: [backend]
+
+networks:
+  public: {}
+  backend:
+    internal: true          # no internet egress for data stores
+  egress: {}                # app only: SMTP / outbound integrations
+
+volumes:
+  caddy-data: {}
+  pg-data: {}
+  redis-data: {}
+  kafka-data: {}
+  minio-data: {}

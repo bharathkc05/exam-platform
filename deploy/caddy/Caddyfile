@@ -1,0 +1,39 @@
+# Reverse proxy (ARCHITECTURE §6.5). Host headers are preserved so presigned URLs signed for the public
+# hosts validate (AD-13).
+exam.localhost {
+	tls internal
+	encode zstd gzip
+
+	@internalPublic {
+		path /internal/*
+		not remote_ip private_ranges
+	}
+	respond @internalPublic 404
+
+	@api path /api/* /ws /ws/* /internal/*
+	handle @api {
+		reverse_proxy app:8080 {
+			lb_policy least_conn
+			health_uri /actuator/health/readiness
+		}
+	}
+
+	handle {
+		root * /srv/spa
+		try_files {path} /index.html
+		file_server
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Permissions-Policy "camera=(self), microphone=(), display-capture=(self), window-management=(self), fullscreen=(self)"
+		Content-Security-Policy "default-src 'self'; connect-src 'self' https://files.exam.localhost wss://live.exam.localhost; img-src 'self' blob: https://files.exam.localhost; worker-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; frame-ancestors 'none'"
+	}
+}
+
+files.exam.localhost {
+	tls internal
+	reverse_proxy minio:9000
+}

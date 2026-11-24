@@ -1,0 +1,21 @@
+# Local development override, loaded automatically by `docker compose`. The backend network is internal
+# (no published ports), so this attaches the data stores to a host-reachable network and publishes their
+# ports on 127.0.0.1 for `./gradlew bootRun --args='--spring.profiles.active=local'`.
+# Production deployments pass explicit -f files and never load this file.
+services:
+  postgres:
+    ports: ["127.0.0.1:5432:5432"]
+    networks: [backend, devhost]
+  redis:
+    # Windows often reserves 6371-6470 (Hyper-V); set REDIS_HOST_PORT and REDIS_PORT (e.g. 16379) in .env.
+    ports: ["127.0.0.1:${REDIS_HOST_PORT:-6379}:6379"]
+    networks: [backend, devhost]
+  kafka:
+    ports: ["127.0.0.1:9094:9094"]
+    networks: [backend, devhost]
+  minio:
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    networks: [backend, devhost]
+
+networks:
+  devhost: {}
