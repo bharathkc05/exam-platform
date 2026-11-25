@@ -15,6 +15,8 @@ import java.util.UUID;
  * @param source     CLIENT, SERVER, REVIEWER or POST_EXAM
  * @param clientTime when the client observed it, or {@code null} for server-sourced flags
  * @param details    IDs and small facts only, never answers or personal free text (invariant 11)
+ * @param flagId     the stored {@code proctoring.risk_flags} row when the producer already persisted it (client
+ *                   telemetry, added M6); {@code null} for server flags, which proctoring stores on consumption
  */
 public record FlagRaised(
         UUID attemptId,
@@ -26,10 +28,12 @@ public record FlagRaised(
         Instant clientTime,
         long durationMs,
         int count,
-        Map<String, String> details) {
+        Map<String, String> details,
+        UUID flagId) {
 
     public static final String TYPE = "FlagRaised";
     public static final String SOURCE_SERVER = "SERVER";
+    public static final String SOURCE_CLIENT = "CLIENT";
 
     public FlagRaised {
         Objects.requireNonNull(attemptId, "attemptId");
@@ -47,6 +51,6 @@ public record FlagRaised(
     /** A single server-observed occurrence. */
     public static FlagRaised server(UUID attemptId, UUID examId, UUID userId, String code, Instant at,
                                     Map<String, String> details) {
-        return new FlagRaised(attemptId, examId, userId, code, SOURCE_SERVER, at, null, 0, 1, details);
+        return new FlagRaised(attemptId, examId, userId, code, SOURCE_SERVER, at, null, 0, 1, details, null);
     }
 }

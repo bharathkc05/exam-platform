@@ -275,6 +275,7 @@ Each module also gets an `@ApplicationModuleTest` slice that boots only that mod
 | proctoring → delivery | `AttemptCommandFacade.pause/resume/extend/terminate(...)` | Proctor commands (AD-8) |
 | proctoring → delivery | `ExamQueryFacade.proctoringConfig(examId)`, `isAssignedProctor(examId, proctorId)` | Authorization and config |
 | proctoring → identity | `IdentityFacade.summaries(userIds)` | Review/live tiles |
+| identity → delivery (SPI) | `shared.attempts.RunningAttempts.forUser(userId)`, implemented by delivery | PRD AUTH-7: defer session revocation while an attempt runs (added M6). An SPI in `shared` keeps identity free of a dependency on delivery |
 | execution → delivery | `AttemptQueryFacade.codeItemContext(attemptId, itemKey, userId)` → `CodeItemContext` | Validates ownership + IN_PROGRESS, returns questionVersionId |
 | execution → delivery | `AttemptQueryFacade.latestCodeAnswers(attemptId)` | Final evaluation (PRD:COD-5) |
 | execution → assessment | `CodeSpecFacade.spec(versionId)`, `hiddenTests(versionId)` | Limits, languages, tests |
@@ -289,6 +290,7 @@ Each module also gets an `@ApplicationModuleTest` slice that boots only that mod
 | | | `execution-final-eval` → execution | Final evaluation of code items |
 | | | `proctoring-live` → proctoring | Update live tiles, stop heartbeat tracking, open case on TERMINATED |
 | | | `delivery-notifier` → delivery | Push PAUSED/RESUMED/EXTENDED/TERMINATED/AUTO_SUBMITTED to the candidate via WS fan-out |
+| | | `identity-session-revoker` → identity | On SUBMITTED/AUTO_SUBMITTED/TERMINATED, revoke a deactivated user's deferred sessions once no attempt runs (AUTH-7) |
 | `proctoring.telemetry.flagged` | proctoring | `proctoring-review-indexer` → proctoring | Risk aggregate, review case create/upgrade |
 | | | `proctoring-alerts` → proctoring | Live alert via WS fan-out |
 | `proctoring.review.lifecycle` | proctoring | `delivery-review-holds` → delivery | Maintain `review_hold`, `invalidated`; trigger AFTER_REVIEW release |
@@ -1787,8 +1789,8 @@ Broker defaults: `auto.create.topics.enable=false`, `min.insync.replicas=2` (pro
 | Topic | Key | Partitions | Retention | Producer | Consumer groups (concurrency per instance) | Notes |
 |---|---|---|---|---|---|---|
 | `exam.lifecycle` | examId | 3 | 30 d | delivery (outbox) | execution-similarity (1), proctoring-retention (1) | OPENED, CLOSED, RESULTS_RELEASED, CANCELLED, ARCHIVED |
-| `exam.attempt.lifecycle` | attemptId | 12 | 7 d | delivery (outbox) | delivery-grading (3), execution-final-eval (3), proctoring-live (3), delivery-notifier (3) | Per-attempt order guaranteed |
-| `proctoring.telemetry.flagged` | attemptId | 12 | 7 d | proctoring (outbox); delivery for server flags DEVICE_CHANGE, LATE_SYNC_REJECTED (outbox, M5) | proctoring-review-indexer (3), proctoring-alerts (3) | Debounced flags incl. server-sourced |
+| `exam.attempt.lifecycle` | attemptId | 12 | 7 d | delivery (outbox) | delivery-grading (3), execution-final-eval (3), proctoring-live (3), delivery-notifier (3), identity-session-revoker (1, AUTH-7) | Per-attempt order guaranteed |
+| `proctoring.telemetry.flagged` | attemptId | 12 | 7 d | proctoring (outbox); delivery for server flags DEVICE_CHANGE, LATE_SYNC_REJECTED (outbox, M5); identity for ACCOUNT_DEACTIVATED (outbox, M6) | proctoring-review-indexer (3), proctoring-alerts (3) | Debounced flags incl. server-sourced |
 | `proctoring.review.lifecycle` | attemptId | 6 | 30 d | proctoring (outbox) | delivery-review-holds (2) | OPENED, BAND_CHANGED, RESOLVED, REOPENED |
 | `code.run.requested` | attemptId | 6 | 1 h | execution (direct, no outbox) | execution-run-workers (2) | Ephemeral; dropped if > 60 s old at consume time |
 | `code.submission.requested` | attemptId | 6 | 3 d | execution (outbox) | execution-submit-workers (3) | `@RetryableTopic` backoff 5 s/30 s/2 m/10 m → retry topics `code.submission.requested-retry-{n}` |
