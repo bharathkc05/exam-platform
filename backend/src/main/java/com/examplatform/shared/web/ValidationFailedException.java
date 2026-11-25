@@ -18,7 +18,12 @@ public class ValidationFailedException extends ApiException {
     private final transient List<FieldError> errors;
 
     public ValidationFailedException(String detail, List<FieldError> errors) {
-        super(HttpStatus.BAD_REQUEST, ErrorCodes.VALIDATION_FAILED, detail);
+        this(HttpStatus.BAD_REQUEST, ErrorCodes.VALIDATION_FAILED, detail, errors);
+    }
+
+    /** Same rendering with another status and code, e.g. 422 for a business rule failing on several fields. */
+    public ValidationFailedException(HttpStatus status, String code, String detail, List<FieldError> errors) {
+        super(status, code, detail);
         this.errors = List.copyOf(errors);
     }
 

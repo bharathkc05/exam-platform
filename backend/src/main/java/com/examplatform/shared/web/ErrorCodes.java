@@ -41,6 +41,9 @@ public final class ErrorCodes {
     public static final String PAPER_FROZEN = "PAPER_FROZEN";
     public static final String PAPER_NOT_PUBLISHABLE = "PAPER_NOT_PUBLISHABLE";
 
+    // delivery (M4)
+    public static final String EXAM_HAS_NO_CANDIDATES = "EXAM_HAS_NO_CANDIDATES";
+
     private ErrorCodes() {
     }
 
