@@ -89,6 +89,8 @@ function ExamRow({ exam, now }: { exam: MyExam; now: number }) {
       </div>
       <div className="flex items-center gap-3">
         {cancelled ? <Tag tone="red">Cancelled</Tag>
+          : ended && (exam.examStatus === 'RESULTS_RELEASED' || exam.examStatus === 'ARCHIVED')
+            ? <LinkButton to={`/results/${exam.attemptId}`} variant="secondary">View result</LinkButton>
           : ended ? <Tag tone="green">Submitted</Tag>
           : now < opens ? (
             <span className="font-mono text-sm text-slate-700" aria-label="Time until the test opens">Opens in {formatRemaining(opens - now)}</span>

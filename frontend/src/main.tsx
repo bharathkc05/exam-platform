@@ -7,6 +7,7 @@ import { LoginPage } from '@/features/auth/LoginPage';
 import { useMe } from '@/features/auth/session';
 import { ExamPage } from '@/features/exam-runtime/ExamPage';
 import { MyExamsPage } from '@/features/exams/MyExamsPage';
+import { ResultPage } from '@/features/results/ResultPage';
 import { SystemCheckPage } from '@/features/system-check/SystemCheckPage';
 import './index.css';
 
@@ -34,6 +35,7 @@ const router = createBrowserRouter([
       { path: '/', element: <MyExamsPage /> },
       { path: '/attempts/:attemptId/check', element: <SystemCheckPage /> },
       { path: '/attempts/:attemptId', element: <ExamPage /> },
+      { path: '/results/:attemptId', element: <ResultPage /> },
     ],
   },
 ]);
