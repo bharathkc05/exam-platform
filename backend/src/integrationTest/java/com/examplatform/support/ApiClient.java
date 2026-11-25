@@ -43,6 +43,10 @@ public final class ApiClient {
         this.ip = "10." + random.nextInt(256) + "." + random.nextInt(256) + "." + (1 + random.nextInt(254));
     }
 
+    /** Desktop Chrome, which the system check accepts (PRD §5.6 step 1). */
+    public static final String DESKTOP_CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+            + "(KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36";
+
     public ResultActions get(String path, Session session) throws Exception {
         return perform(MockMvcRequestBuilders.get(path), session);
     }
@@ -76,6 +80,9 @@ public final class ApiClient {
                 .cookie(cookies.toArray(Cookie[]::new))
                 .header(AuthCookies.CSRF_HEADER, CSRF)
                 .with(r -> {
+                    if (r.getHeader("User-Agent") == null) {
+                        r.addHeader("User-Agent", DESKTOP_CHROME);
+                    }
                     r.setRemoteAddr(ip);
                     return r;
                 }));

@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -151,6 +152,8 @@ public class Exam {
         this.status = ExamStatus.SCHEDULED;
         this.publishedAt = now;
         this.snapshotJobStatus = SnapshotJobStatus.NOT_STARTED;
+        // PRD PRV-1: the notice version is pinned at publish so later wording changes never alter it.
+        this.consentVersion = capabilities().requiresConsent() ? ConsentNotice.CURRENT_VERSION : null;
     }
 
     /** PRD EXM-4: SCHEDULED → DRAFT, only before snapshot generation begins. */
@@ -272,6 +275,23 @@ public class Exam {
 
     public String accessCodeHash() {
         return accessCodeHash;
+    }
+
+    /** The pinned consent notice version, or empty when the exam needs no consent (PRD §5.6 step 7). */
+    public Optional<String> consentVersion() {
+        return Optional.ofNullable(consentVersion);
+    }
+
+    public int evidenceRetentionDays() {
+        return evidenceRetentionDays;
+    }
+
+    public boolean spotlightEnabled() {
+        return spotlightEnabled;
+    }
+
+    public int spotlightRadiusPx() {
+        return spotlightRadiusPx;
     }
 
     public SnapshotJobStatus snapshotJobStatus() {

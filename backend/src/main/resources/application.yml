@@ -109,6 +109,11 @@ app:
     min-insync-replicas: ${KAFKA_MIN_INSYNC_REPLICAS:1}
   outbox:
     relay-enabled: true
+  attempts:
+    # PRD §5.6 step 1 / NFR-9: Chrome/Edge, last two majors; raise as browsers release.
+    min-browser-major: ${APP_MIN_BROWSER_MAJOR:140}
+    # Shown in the DPDP notice (PRD §5.6 step 7).
+    grievance-contact: ${APP_GRIEVANCE_CONTACT:the platform Grievance Officer via the help desk}
   bootstrap:
     # Optional first ADMIN (created only while no ADMIN exists). Secrets come from the environment.
     admin-email: ${APP_BOOTSTRAP_ADMIN_EMAIL:}

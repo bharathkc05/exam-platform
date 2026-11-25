@@ -144,7 +144,7 @@ com.examplatform
 │   ├── events/                               integration contracts (records only)
 │   │   ├── EventEnvelope.java                eventId, type, version, occurredAt, aggregateId, traceparent, payload
 │   │   ├── Topics.java                       topic name constants
-│   │   ├── attempt/AttemptLifecycleEvent.java  (sealed: Started, Paused, Resumed, Extended, Submitted, AutoSubmitted, Terminated, GradingStarted, Graded)
+│   │   ├── attempt/AttemptLifecycleEvent.java  (record + Kind: STARTED, PAUSED, RESUMED, EXTENDED, SUBMITTED, AUTO_SUBMITTED, TERMINATED, GRADING_STARTED, GRADED)
 │   │   ├── exam/ExamLifecycleEvent.java
 │   │   ├── proctoring/FlagRaised.java, ReviewCaseEvent.java
 │   │   ├── code/RunRequested.java, SubmissionRequested.java, EvaluationCompleted.java, SimilarityDetected.java
@@ -187,14 +187,14 @@ com.examplatform
 │   ├── application/       ExamService, SnapshotService, SystemCheckService, AttemptService, AutosaveService,
 │   │                      GradingOrchestrator, ResultService, AutoSubmitScheduler, SnapshotJob
 │   ├── messaging/         CodeEvaluationListener, ReviewLifecycleListener, AttemptEventNotifier
-│   └── web/               ExamController, CandidateExamController, AttemptController, AnswerController, ResultController, ProctorCommandController
+│   └── web/               ExamController, CandidateExamController, SystemCheckController, AttemptController (incl. answers), AttemptHeartbeatController, ResultController, ProctorCommandController
 ├── proctoring/
 │   ├── api/          @NamedInterface("api")  ProctoringQueryFacade
 │   ├── domain/       RiskFlag, FlagCode, Severity, RiskScorer, AttemptRisk, ReviewCase, ReviewOutcome, EvidenceObject
 │   ├── persistence/
 │   ├── application/  TelemetryService, EvidenceService, ReviewService, LiveDashboardService, LiveKitTokenService, HeartbeatMonitor, RetentionPurgeJob
 │   ├── messaging/    FlagIndexerListener, ProctorAlertListener, AttemptLifecycleListener, SimilarityListener, ErasureListener
-│   └── web/          TelemetryController, EvidenceController, ReviewController, LiveController, LiveKitWebhookController, HeartbeatStompController
+│   └── web/          TelemetryController, EvidenceController, ReviewController, LiveController, LiveKitWebhookController (heartbeat STOMP handler lives in delivery.web, M5)
 ├── execution/
 │   ├── domain/       CodeSubmission, SubmissionKind, SubmissionStatus, TelemetryBatch, SourceSnapshot, SimilarityRun
 │   ├── judge0/       Judge0Client, Judge0BatchMapper, LanguageIdRegistry
@@ -1405,6 +1405,7 @@ CREATE TABLE delivery.exam_attempts (
   section_deadline_at    timestamptz,
   check_valid_until      timestamptz,
   active_session_id      text,
+  session_seen_at        timestamptz,                -- degraded-lock heartbeat when Redis is down (PRD F8; added M5)
   submitted_at           timestamptz,
   receipt_id             text UNIQUE,
   terminated_reason      text,
@@ -1787,7 +1788,7 @@ Broker defaults: `auto.create.topics.enable=false`, `min.insync.replicas=2` (pro
 |---|---|---|---|---|---|---|
 | `exam.lifecycle` | examId | 3 | 30 d | delivery (outbox) | execution-similarity (1), proctoring-retention (1) | OPENED, CLOSED, RESULTS_RELEASED, CANCELLED, ARCHIVED |
 | `exam.attempt.lifecycle` | attemptId | 12 | 7 d | delivery (outbox) | delivery-grading (3), execution-final-eval (3), proctoring-live (3), delivery-notifier (3) | Per-attempt order guaranteed |
-| `proctoring.telemetry.flagged` | attemptId | 12 | 7 d | proctoring (outbox) | proctoring-review-indexer (3), proctoring-alerts (3) | Debounced flags incl. server-sourced |
+| `proctoring.telemetry.flagged` | attemptId | 12 | 7 d | proctoring (outbox); delivery for server flags DEVICE_CHANGE, LATE_SYNC_REJECTED (outbox, M5) | proctoring-review-indexer (3), proctoring-alerts (3) | Debounced flags incl. server-sourced |
 | `proctoring.review.lifecycle` | attemptId | 6 | 30 d | proctoring (outbox) | delivery-review-holds (2) | OPENED, BAND_CHANGED, RESOLVED, REOPENED |
 | `code.run.requested` | attemptId | 6 | 1 h | execution (direct, no outbox) | execution-run-workers (2) | Ephemeral; dropped if > 60 s old at consume time |
 | `code.submission.requested` | attemptId | 6 | 3 d | execution (outbox) | execution-submit-workers (3) | `@RetryableTopic` backoff 5 s/30 s/2 m/10 m → retry topics `code.submission.requested-retry-{n}` |
@@ -1868,7 +1869,7 @@ Effective Judge0 concurrency = `min(Σ consumer threads, semaphore permits)`, wh
 | POST `/api/attempts/{id}/baseline/presign` | STUDENT | |
 | POST `/api/attempts/{id}/consent` | STUDENT | |
 | POST `/api/attempts/{id}/system-check` | STUDENT | → READY |
-| POST `/api/attempts/{id}/start` | STUDENT | `{accessCode?}` → section 1 payload |
+| POST `/api/attempts/{id}/start` | STUDENT | `{accessCode?}` → state + current section. On a running attempt it resumes (same session) or takes over after the lock lapsed (DEVICE_CHANGE) (M5) |
 | GET `/api/attempts/{id}/state` | STUDENT | Rehydrate: state, deadlines, acked answers + seqs, current section |
 | GET `/api/attempts/{id}/sections/{ordinal}` | STUDENT | Only current or locked (read-only) sections |
 | POST `/api/attempts/{id}/sections/{ordinal}/leave` | STUDENT | Locks section, opens next |
@@ -1922,8 +1923,8 @@ The endpoint is `wss://{host}/ws` (native WebSocket, no SockJS). Application pre
 
 | Direction | Destination | Who | Payload |
 |---|---|---|---|
-| SEND | `/app/attempts/{id}/heartbeat` | STUDENT (owner) | `{seq, clientTime, fullscreen, visible, isExtended, media:{camera, screen}, tracker:{framesProcessed, fps}}` |
-| SUBSCRIBE | `/user/queue/heartbeat-ack` | STUDENT | `{serverTime, state, deadline, sectionDeadline}` |
+| SEND | `/app/attempts/{id}/heartbeat` | STUDENT (owner) | `{clientInstanceId, seq, clientTime, fullscreen, visible, isExtended, media:{camera, screen}, tracker:{framesProcessed, fps}}` |
+| SUBSCRIBE | `/user/queue/heartbeat-ack` | STUDENT | `{clientInstanceId, seq, sessionValid, serverTime, state, deadline, sectionDeadline, currentSection}` (echo fields added M5: user queues reach every tab) |
 | SUBSCRIBE | `/user/queue/attempt-events` | STUDENT | `{type: PAUSED\|RESUMED\|TIME_UPDATED\|WARNED\|MESSAGE\|TERMINATED\|AUTO_SUBMITTED\|SESSION_REVOKED, …}` |
 | SUBSCRIBE | `/user/queue/code-results` | STUDENT | `{runId\|submissionId, status, verdict, …}` |
 | SUBSCRIBE | `/topic/exams/{examId}/live` | PROCTOR (assigned), ADMIN | Tile deltas |
@@ -2252,6 +2253,25 @@ Implementation notes (M4):
 - Capabilities of a later phase than `app.platform.phase` (default `P1`) are rejected when an exam is configured, so an exam never promises AI or live proctoring before it exists. Raise the property when P2/P4 ship.
 - The delivery jobs (snapshot job, exam clock) can be disabled with `app.jobs.enabled=false`; integration tests drive them explicitly.
 - At publish, delivery creates one `NOT_STARTED` attempt per candidate (creation is not a state transition). Each snapshot-job pass also re-materializes cohort eligibility, so students added to a cohort later get an attempt and a snapshot (PRD EXM-6, F22).
+
+Implementation notes (M5):
+- **Event shape.** `AttemptLifecycleEvent` is a flat record with a `Kind` enum (like `ExamLifecycleEvent`), not a sealed hierarchy. Event contracts may depend on `java.*` only (§2.4 rule 4), so they cannot carry Jackson subtype annotations.
+- **Server flags.** Server-observed flags (`DEVICE_CHANGE`, `LATE_SYNC_REJECTED`) are written by delivery to `proctoring.telemetry.flagged` as `FlagRaised` with `source=SERVER`, through the outbox (§4.1, §4.2). Proctoring persists and scores them in M8.
+- **Heartbeat.** The heartbeat is handled in `delivery.web.AttemptHeartbeatController`, not in proctoring: it renews the delivery-owned session lock and acks with delivery data. Each heartbeat does a primary-key read of the attempt. Proctoring's `HeartbeatMonitor` (M8) reads `hb:attempts`. Acks go to the user queue, which reaches every tab of the user, so the ack echoes the sender's `clientInstanceId` and says `sessionValid`.
+- **Start and resume.** `POST /start` also resumes a running attempt. If the browser session that holds the lock (or whose lock lapsed) comes back, it simply resumes. A different session can take over only after the lock lapses; the takeover rebinds `active_session_id` and raises `DEVICE_CHANGE`. Saves, state reads and section reads from any other session get `409 SESSION_REVOKED`. That is the "force-disconnected on its next request" of PRD AUTH-6.
+- **Degraded lock (PRD F8).** Without Redis, the lock is a compare-and-set on `active_session_id`, with the new column `exam_attempts.session_seen_at` as the heartbeat.
+- **Save grace.**
+  - Saves are accepted while IN_PROGRESS, and for an attempt auto-submitted at its deadline, until `deadline + 5 s`. A running section accepts saves until `sectionDeadline + 5 s` (F17, F18).
+  - The section-expiry timer therefore acts only after the grace has passed. When the final section's timer ends before the attempt deadline, the attempt is auto-submitted (reason `FINAL_SECTION_TIME_UP`).
+  - M7: grading must not read the answers of an AUTO_SUBMITTED attempt before `deadline + 5 s`.
+- **Stored answers.** Answers store the per-attempt opaque option IDs exactly as delivered. Grading maps them back through the snapshot.
+- **Consent.** The DPDP notice is a versioned template (`ConsentNotice`), rendered from the exam's title, capabilities, retention and `app.attempts.grievance-contact`. Publish pins the version in `exams.consent_version`. A consent stores the SHA-256 of the exact rendered text.
+- **Baseline photo.**
+  - The upload policy is issued only after an ACCEPTED consent.
+  - The key is `evidence/{examId}/{attemptId}/baseline-{uuid}.jpg`, so the retention purge covers baselines too.
+  - The face-count and pose check of step 8 runs client-side and arrives with MediaPipe in P2. In P1 the photo is captured, uploaded and HEAD-verified.
+- **System check.** The server re-validates the measured values: RTT, downlink, display, camera resolution and display surface. It identifies the browser from the server-observed User-Agent, with the minimum version in `app.attempts.min-browser-major`.
+- **Timers.** Auto-submit, section expiry and auto-resume run on every node (`FOR UPDATE SKIP LOCKED` + `@Version`) and are switched off together with the other jobs by `app.jobs.enabled=false`.
 
 Implementation notes (M1, see the repository `docker-compose.yml`):
 - `minio` and `minio-init` use the source-built `examplatform/minio` image (AD-19); `mc` ships in the same image.

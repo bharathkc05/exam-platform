@@ -60,12 +60,14 @@ public class ExamService {
     private final AccessCodes accessCodes;
     private final DeliveryEvents events;
     private final DeliveryConfig config;
+    private final AccommodationSync accommodationSync;
     private final UuidV7 ids;
     private final Clock clock;
 
     ExamService(ExamRepository exams, ExamRosterDao roster, AttemptSnapshotDao attempts, EligibilityService eligibility,
                 PaperFacade papers, CohortFacade cohorts, IdentityFacade identity, AccessCodes accessCodes,
-                DeliveryEvents events, DeliveryConfig config, UuidV7 ids, Clock clock) {
+                DeliveryEvents events, DeliveryConfig config, AccommodationSync accommodationSync, UuidV7 ids,
+                Clock clock) {
         this.exams = exams;
         this.roster = roster;
         this.attempts = attempts;
@@ -76,6 +78,7 @@ public class ExamService {
         this.accessCodes = accessCodes;
         this.events = events;
         this.config = config;
+        this.accommodationSync = accommodationSync;
         this.ids = ids;
         this.clock = clock;
     }
@@ -226,8 +229,8 @@ public class ExamService {
 
     /**
      * PRD ACC-1/ACC-4: extra time in minutes or percent (at most +100 %), accessibility mode and notes. After the
-     * candidate's attempt has started, only extra-time increases are accepted; the running deadline is recomputed
-     * by the attempt (M5).
+     * candidate's attempt has started, only extra-time increases are accepted, and the running deadline is
+     * recomputed in the same transaction (ACC-4, F24).
      */
     @Transactional
     public ExamViews.CandidateView setAccommodation(CurrentUser actor, UUID examId, UUID userId, Integer extraMinutes,
@@ -260,6 +263,7 @@ public class ExamService {
                 "candidateId", userId.toString(),
                 "extraSecondsFrom", previous.extraSeconds(), "extraSecondsTo", next.extraSeconds(),
                 "accessibilityMode", next.accessibilityMode()));
+        accommodationSync.apply(actor, exam, userId, next.extraSeconds(), origin);
         return candidates(actor, examId).stream().filter(c -> c.userId().equals(userId)).findFirst().orElseThrow();
     }
 

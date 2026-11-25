@@ -178,6 +178,17 @@ public class ExamRosterDao {
                 .list();
     }
 
+    /** Whether the proctor is assigned to the whole exam or to this candidate (PRD §2, ARCHITECTURE §6.2). */
+    public boolean isAssignedProctor(UUID examId, UUID proctorId, UUID candidateId) {
+        return jdbc.sql("""
+                        SELECT EXISTS (SELECT 1 FROM delivery.proctor_assignments
+                                        WHERE exam_id = :exam AND proctor_id = :proctor
+                                          AND (candidate_id IS NULL OR candidate_id = :candidate))
+                        """)
+                .param("exam", examId).param("proctor", proctorId).param("candidate", candidateId)
+                .query(Boolean.class).single();
+    }
+
     private static OffsetDateTime utc(Instant instant) {
         return OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
     }
