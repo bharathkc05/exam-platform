@@ -25,8 +25,9 @@ export function LoginPage() {
 
   return (
     <Page>
-      <div className="mx-auto max-w-sm">
-        <Card title="Sign in">
+      <div className="mx-auto mt-8 max-w-sm">
+        <h1 className="mb-6 text-center text-2xl font-bold text-slate-900">Sign in to your tests</h1>
+        <Card>
           <form onSubmit={submit} className="space-y-4">
             <label className="block text-sm font-medium text-slate-800">
               Email
@@ -36,7 +37,7 @@ export function LoginPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 block w-full rounded-md border-slate-300 px-3 py-2 ring-1 ring-slate-300 focus:ring-2 focus:ring-indigo-600"
+                className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
               />
             </label>
             <label className="block text-sm font-medium text-slate-800">
@@ -47,7 +48,7 @@ export function LoginPage() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="mt-1 block w-full rounded-md px-3 py-2 ring-1 ring-slate-300 focus:ring-2 focus:ring-indigo-600"
+                className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
               />
             </label>
             {error ? <Alert>{error}</Alert> : null}

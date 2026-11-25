@@ -2276,6 +2276,15 @@ Implementation notes (M5):
 - **Frontend.** The System Check measures downlink with a timed fetch of `/speedtest.bin`, 256 KB of random (incompressible) bytes served with the SPA. RTT is the median of five `GET /api/auth/csrf` round trips. The exam runtime keeps answers in IndexedDB (`exam-runtime` / `answers`, latest change per item) and re-flushes on reload and on reconnect.
 - **Timers.** Auto-submit, section expiry and auto-resume run on every node (`FOR UPDATE SKIP LOCKED` + `@Version`) and are switched off together with the other jobs by `app.jobs.enabled=false`.
 
+Implementation notes (M6):
+- **Telemetry storage.** `POST /api/attempts/{id}/telemetry` (proctoring) stores client flags in `proctoring.risk_flags` at ingestion. The `(attempt_id, batch_id, client_seq)` unique key makes a retried batch a no-op. Each new flag is published as `FlagRaised` with its `flagId` (an additive field) on `proctoring.telemetry.flagged`. Server flags carry `flagId = null` and are stored by the M8 indexer when consumed.
+- **Accepted codes.** Only codes a browser can observe, of the delivered phase, are accepted (`FlagCode.clientReportable`, `phase`). HEARTBEAT_LOST, DEVICE_CHANGE, LATE_SYNC_REJECTED and the other server-observed codes get 400. Ownership and state come from the new `AttemptQueryFacade.context` (§2.5). Telemetry for an ended attempt is accepted and dropped.
+- **Client queue.** The client merges repeats of a code within 10 s, sends closed flags every 5 s and HIGH/CRITICAL codes at once, and retries a failed batch with the same batchId (PRD LCK-8).
+- **Overlays.** Overlays replace the question area while the top bar with the timer stays visible (LCK-9). After a reload, missing screen or camera streams show the same overlays to re-acquire them (SYS-2).
+- **Watermark.** The text is an SVG data-URI tile, so it is not editable DOM text. A MutationObserver plus a 5 s computed-style check report WATERMARK_TAMPERED at most once per 30 s and re-render the layer.
+- **Spotlight.** A CSS radial mask; hit-testing is unaffected, so the whole option row stays clickable (SPT-3).
+- **UI layout.** The candidate UI follows the familiar coding-assessment layout (dark top bar with section tabs, timer and Submit; numbered question rail; statement/answer split; footer navigation) under this platform's own neutral branding.
+
 Implementation notes (M1, see the repository `docker-compose.yml`):
 - `minio` and `minio-init` use the source-built `examplatform/minio` image (AD-19); `mc` ships in the same image.
 - Kafka has an extra `HOST://localhost:9094` listener for a locally run app. Because `backend` is an internal network (no published ports), `docker-compose.override.yml` (auto-loaded in dev only) publishes the data-store ports on `127.0.0.1` through a separate `devhost` network. Production passes explicit `-f` files and never loads it.

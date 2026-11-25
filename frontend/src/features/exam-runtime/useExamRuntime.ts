@@ -217,7 +217,7 @@ export function useExamRuntime(attemptId: string) {
         clientInstanceId: instanceId.current,
         seq,
         clientTime: Date.now(),
-        fullscreen: document.fullscreenElement !== null,
+        fullscreen: Boolean(document.fullscreenElement),
         visible: document.visibilityState === 'visible',
         isExtended: (window.screen as Screen & { isExtended?: boolean }).isExtended ?? null,
       });

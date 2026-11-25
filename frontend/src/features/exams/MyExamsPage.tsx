@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Alert, Button, Card, LinkButton, Page, Spinner } from '@/components/ui';
+import { Alert, AppHeader, Button, LinkButton, Page, Spinner, Tag } from '@/components/ui';
 import { useLogout, useMe } from '@/features/auth/session';
 import { api } from '@/lib/api/client';
 import { isEnded, type Capability, type MyExam } from '@/lib/api/types';
@@ -9,11 +9,11 @@ import { formatRemaining } from '@/lib/time/serverClock';
 const CHECK_LEAD_MS = 60 * 60_000;
 
 const REQUIREMENT_LABELS: Record<Capability, string> = {
-  LOCKDOWN: 'Fullscreen lockdown',
-  SCREEN_SHARE_REQUIRED: 'Entire-screen share',
+  LOCKDOWN: 'Fullscreen',
+  SCREEN_SHARE_REQUIRED: 'Screen share',
   WEBCAM_REQUIRED: 'Webcam',
   AI_FACE_MONITORING: 'Face monitoring',
-  EVIDENCE_SNAPSHOTS: 'Evidence snapshots',
+  EVIDENCE_SNAPSHOTS: 'Snapshots',
   LIVE_PROCTORING: 'Live proctor',
 };
 
@@ -26,89 +26,81 @@ function useNow(intervalMs = 1_000): number {
   return now;
 }
 
-/** PRD §6.1 step 1: upcoming exams with countdowns and requirements. */
+/** PRD §6.1 step 1: upcoming tests with countdowns and requirements. */
 export function MyExamsPage() {
   const me = useMe();
   const logout = useLogout();
   const exams = useQuery({ queryKey: ['me', 'exams'], queryFn: () => api<MyExam[]>('/api/me/exams') });
   const now = useNow();
+  const active = exams.data?.filter((e) => !isEnded(e.attemptStatus) && e.examStatus !== 'CANCELLED') ?? [];
+  const past = exams.data?.filter((e) => isEnded(e.attemptStatus) || e.examStatus === 'CANCELLED') ?? [];
 
   return (
-    <Page>
-      <header className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">My exams</h1>
-          <p className="text-sm text-slate-600">{me.data?.fullName}</p>
-        </div>
-        <Button variant="secondary" onClick={() => logout.mutate()}>
-          Sign out
-        </Button>
-      </header>
+    <Page header={
+      <AppHeader>
+        <span>{me.data?.fullName}</span>
+        <Button variant="dark" onClick={() => logout.mutate()}>Sign out</Button>
+      </AppHeader>
+    }>
+      <h1 className="mb-1 text-2xl font-bold text-slate-900">My tests</h1>
+      <p className="mb-6 text-sm text-slate-600">Use Chrome or Edge on a laptop or desktop. Run the system check up to an hour before each test.</p>
       {exams.isPending ? <Spinner /> : null}
-      {exams.isError ? <Alert>Could not load your exams.</Alert> : null}
-      {exams.data?.length === 0 ? <Alert tone="info">You have no exams.</Alert> : null}
-      <ul className="space-y-4">
-        {exams.data?.map((exam) => (
-          <li key={exam.attemptId}>
-            <ExamCard exam={exam} now={now} />
-          </li>
-        ))}
-      </ul>
+      {exams.isError ? <Alert>Could not load your tests.</Alert> : null}
+      {exams.data?.length === 0 ? <Alert tone="info">You have no tests.</Alert> : null}
+      {active.length > 0 ? (
+        <ul className="divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200 bg-white">
+          {active.map((exam) => <ExamRow key={exam.attemptId} exam={exam} now={now} />)}
+        </ul>
+      ) : null}
+      {past.length > 0 ? (
+        <>
+          <h2 className="mb-3 mt-8 text-sm font-semibold uppercase tracking-wide text-slate-500">Completed</h2>
+          <ul className="divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200 bg-white">
+            {past.map((exam) => <ExamRow key={exam.attemptId} exam={exam} now={now} />)}
+          </ul>
+        </>
+      ) : null}
     </Page>
   );
 }
 
-function ExamCard({ exam, now }: { exam: MyExam; now: number }) {
+function ExamRow({ exam, now }: { exam: MyExam; now: number }) {
   const opens = Date.parse(exam.entryOpensAt);
   const closes = Date.parse(exam.entryClosesAt);
   const cancelled = exam.examStatus === 'CANCELLED';
+  const ended = isEnded(exam.attemptStatus);
   const checkOpen = !cancelled && now >= opens - CHECK_LEAD_MS && now <= closes;
   const entryOpen = !cancelled && now >= opens && now <= closes;
   const running = exam.attemptStatus === 'IN_PROGRESS' || exam.attemptStatus === 'PAUSED_BY_PROCTOR';
 
   return (
-    <Card>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-semibold">{exam.title}</h2>
-          <p className="text-sm text-slate-600">
-            {new Date(opens).toLocaleString()} · {exam.effectiveDurationMinutes} min
-            {exam.effectiveDurationMinutes !== exam.durationMinutes ? ' (includes your extra time)' : ''}
-          </p>
-          <p className="mt-2 text-sm">
-            Requires: Chrome or Edge on a laptop or desktop
-            {exam.requirements.map((r) => `, ${REQUIREMENT_LABELS[r]}`).join('')}
-            {exam.accessCodeRequired ? ', access code' : ''}
-          </p>
-        </div>
-        <div className="text-right">
-          {cancelled ? (
-            <span className="font-semibold text-red-700">Cancelled</span>
-          ) : isEnded(exam.attemptStatus) ? (
-            <span className="font-semibold text-slate-700">Submitted</span>
-          ) : now < opens ? (
-            <span className="font-mono text-slate-700" aria-label="Time until the exam opens">
-              Opens in {formatRemaining(opens - now)}
-            </span>
-          ) : null}
-          <div className="mt-2 flex gap-2">
-            {running ? (
-              <LinkButton to={`/attempts/${exam.attemptId}`}>Resume</LinkButton>
-            ) : null}
-            {!running && checkOpen && !isEnded(exam.attemptStatus) ? (
-              <LinkButton
-                to={`/attempts/${exam.attemptId}/check`}
-                variant={exam.attemptStatus === 'READY' ? 'secondary' : 'primary'}
-              >
-                {exam.attemptStatus === 'READY' ? 'Re-run system check' : 'System check'}
-              </LinkButton>
-            ) : null}
-            {exam.attemptStatus === 'READY' && entryOpen ? (
-              <LinkButton to={`/attempts/${exam.attemptId}`}>Start</LinkButton>
-            ) : null}
-          </div>
+    <li className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+      <div className="min-w-0">
+        <h3 className="truncate text-base font-semibold text-slate-900">{exam.title}</h3>
+        <p className="mt-0.5 text-sm text-slate-600">
+          {new Date(opens).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · {exam.effectiveDurationMinutes} min
+          {exam.effectiveDurationMinutes !== exam.durationMinutes ? ' (includes your extra time)' : ''}
+        </p>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {exam.requirements.map((r) => <Tag key={r}>{REQUIREMENT_LABELS[r]}</Tag>)}
+          {exam.accessCodeRequired ? <Tag>Access code</Tag> : null}
+          {exam.attemptStatus === 'READY' && !ended ? <Tag tone="green">System check passed</Tag> : null}
         </div>
       </div>
-    </Card>
+      <div className="flex items-center gap-3">
+        {cancelled ? <Tag tone="red">Cancelled</Tag>
+          : ended ? <Tag tone="green">Submitted</Tag>
+          : now < opens ? (
+            <span className="font-mono text-sm text-slate-700" aria-label="Time until the test opens">Opens in {formatRemaining(opens - now)}</span>
+          ) : null}
+        {running ? <LinkButton to={`/attempts/${exam.attemptId}`}>Resume test</LinkButton> : null}
+        {!running && checkOpen && !ended ? (
+          <LinkButton to={`/attempts/${exam.attemptId}/check`} variant={exam.attemptStatus === 'READY' ? 'secondary' : 'primary'}>
+            {exam.attemptStatus === 'READY' ? 'Re-run check' : 'System check'}
+          </LinkButton>
+        ) : null}
+        {exam.attemptStatus === 'READY' && entryOpen ? <LinkButton to={`/attempts/${exam.attemptId}`}>Start test</LinkButton> : null}
+      </div>
+    </li>
   );
 }

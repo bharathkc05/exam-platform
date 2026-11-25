@@ -238,7 +238,7 @@ export function SystemCheckPage() {
     try {
       const outcome = await api<SystemCheckResult>(`/api/attempts/${attemptId}/system-check`, {
         method: 'POST',
-        body: { ...measured, fullscreen: measured.fullscreen ?? document.fullscreenElement !== null, clientSteps,
+        body: { ...measured, fullscreen: measured.fullscreen ?? Boolean(document.fullscreenElement), clientSteps,
           os: navigator.platform },
       });
       setResult(outcome);
@@ -261,10 +261,28 @@ export function SystemCheckPage() {
 
   return (
     <Page>
-      <h1 className="mb-1 text-2xl font-bold">System check</h1>
+      <h1 className="mb-1 text-2xl font-bold text-slate-900">System check</h1>
       <p className="mb-6 text-sm text-slate-600">
         {cfg.examTitle}. You can run this as often as you like until {new Date(cfg.checkClosesAt).toLocaleTimeString()}.
       </p>
+      <div className="grid gap-6 md:grid-cols-[14rem_1fr]">
+      <aside className="h-fit rounded-md border border-slate-200 bg-white p-4" aria-label="Check progress">
+        <ol className="space-y-3">
+          {cfg.requiredSteps.map((step, i) => {
+            const status = steps[step]?.status ?? 'idle';
+            const icon = status === 'pass' ? '✓' : status === 'fail' ? '✗' : String(i + 1);
+            const tone = status === 'pass' ? 'bg-emerald-600 text-white' : status === 'fail' ? 'bg-red-600 text-white'
+              : status === 'running' ? 'bg-sky-100 text-sky-800' : 'bg-slate-100 text-slate-600';
+            return (
+              <li key={step} className="flex items-center gap-3 text-sm">
+                <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${tone}`} aria-hidden>{icon}</span>
+                <span className="text-slate-800">{TITLES[step]}</span>
+                <span className="sr-only">{status}</span>
+              </li>
+            );
+          })}
+        </ol>
+      </aside>
       <div className="space-y-4">
         <Card title="Automatic checks">
           <p className="mb-3 text-sm text-slate-700">Browser, network, clock and displays.</p>
@@ -275,7 +293,7 @@ export function SystemCheckPage() {
         {required.has('WEBCAM') ? (
           <Card title={TITLES.WEBCAM}>
             <div className="flex flex-wrap items-start gap-4">
-              <video ref={videoRef} autoPlay muted playsInline className="h-36 w-48 rounded bg-slate-800" aria-label="Camera preview" />
+              <video ref={videoRef} autoPlay muted playsInline className="h-36 w-48 rounded bg-slate-900" aria-label="Camera preview" />
               <Button onClick={() => void startCamera()}>Turn on camera</Button>
             </div>
             <StepList steps={steps} only={['WEBCAM']} />
@@ -337,8 +355,9 @@ export function SystemCheckPage() {
           {result?.passed && Date.now() >= entryOpensAt ? (
             <Button variant="secondary" onClick={() => navigate(`/attempts/${attemptId}`)}>Go to exam</Button>
           ) : null}
-          <LinkButton to="/" variant="secondary">Back to my exams</LinkButton>
+          <LinkButton to="/" variant="secondary">Back to my tests</LinkButton>
         </div>
+      </div>
       </div>
     </Page>
   );
