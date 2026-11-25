@@ -114,6 +114,16 @@ public class IdentityQueries {
                 .set();
     }
 
+    public Set<UUID> existingCohorts(Collection<UUID> cohortIds) {
+        if (cohortIds.isEmpty()) {
+            return Set.of();
+        }
+        return jdbc.sql("SELECT id FROM identity.cohorts WHERE id IN (:ids)")
+                .param("ids", Set.copyOf(cohortIds))
+                .query(UUID.class)
+                .set();
+    }
+
     public List<CohortRow> listCohorts() {
         return jdbc.sql("""
                         SELECT c.id, c.code, c.name, c.created_at, count(m.user_id) AS members

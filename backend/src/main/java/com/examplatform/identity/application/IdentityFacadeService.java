@@ -48,6 +48,12 @@ class IdentityFacadeService implements IdentityFacade, CohortFacade {
         return queries.eligibleCohortMembers(cohortIds);
     }
 
+    @Override
+    public Set<UUID> existing(Collection<UUID> cohortIds) {
+        requireBounded(cohortIds);
+        return queries.existingCohorts(cohortIds);
+    }
+
     private static void requireBounded(Collection<UUID> ids) {
         if (ids.size() > MAX_IDS) {
             throw new IllegalArgumentException("at most " + MAX_IDS + " ids per call");

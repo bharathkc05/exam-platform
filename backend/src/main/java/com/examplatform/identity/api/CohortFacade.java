@@ -12,4 +12,7 @@ public interface CohortFacade {
      * Used by delivery to materialize eligibility at publish.
      */
     Set<UUID> members(Collection<UUID> cohortIds);
+
+    /** Which of the given cohort IDs exist; lets callers reject unknown cohorts (added M4). */
+    Set<UUID> existing(Collection<UUID> cohortIds);
 }
