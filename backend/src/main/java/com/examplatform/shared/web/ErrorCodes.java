@@ -44,6 +44,23 @@ public final class ErrorCodes {
     // delivery (M4)
     public static final String EXAM_HAS_NO_CANDIDATES = "EXAM_HAS_NO_CANDIDATES";
 
+    // delivery: attempt runtime (M5)
+    public static final String CHECK_WINDOW_CLOSED = "CHECK_WINDOW_CLOSED";
+    public static final String CHECK_REQUIRED = "CHECK_REQUIRED";
+    public static final String CHECK_EXPIRED = "CHECK_EXPIRED";
+    public static final String CONSENT_REQUIRED = "CONSENT_REQUIRED";
+    public static final String CONSENT_VERSION_MISMATCH = "CONSENT_VERSION_MISMATCH";
+    public static final String OUTSIDE_ENTRY_WINDOW = "OUTSIDE_ENTRY_WINDOW";
+    public static final String ACCESS_CODE_INVALID = "ACCESS_CODE_INVALID";
+    public static final String SNAPSHOT_NOT_READY = "SNAPSHOT_NOT_READY";
+    public static final String EXAM_OPEN_ELSEWHERE = "EXAM_OPEN_ELSEWHERE";
+    public static final String SESSION_REVOKED = "SESSION_REVOKED";
+    public static final String ATTEMPT_NOT_IN_PROGRESS = "ATTEMPT_NOT_IN_PROGRESS";
+    public static final String ATTEMPT_PAUSED = "ATTEMPT_PAUSED";
+    public static final String ATTEMPT_CLOSED = "ATTEMPT_CLOSED";
+    public static final String SECTION_LOCKED = "SECTION_LOCKED";
+    public static final String INVALID_ANSWER = "INVALID_ANSWER";
+
     private ErrorCodes() {
     }
 
