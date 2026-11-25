@@ -1,0 +1,14 @@
+@import 'tailwindcss';
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-slate-100 text-slate-900 antialiased;
+}
+
+/* PRD ACC-3: accessibility mode enlarges the base font for the exam screens. */
+.accessibility-mode {
+  font-size: 1.125rem;
+}

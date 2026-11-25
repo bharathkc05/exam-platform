@@ -2271,6 +2271,7 @@ Implementation notes (M5):
   - The key is `evidence/{examId}/{attemptId}/baseline-{uuid}.jpg`, so the retention purge covers baselines too.
   - The face-count and pose check of step 8 runs client-side and arrives with MediaPipe in P2. In P1 the photo is captured, uploaded and HEAD-verified.
 - **System check.** The server re-validates the measured values: RTT, downlink, display, camera resolution and display surface. It identifies the browser from the server-observed User-Agent, with the minimum version in `app.attempts.min-browser-major`.
+- **Frontend.** The System Check measures downlink with a timed fetch of `/speedtest.bin`, 256 KB of random (incompressible) bytes served with the SPA. RTT is the median of five `GET /api/auth/csrf` round trips. The exam runtime keeps answers in IndexedDB (`exam-runtime` / `answers`, latest change per item) and re-flushes on reload and on reconnect.
 - **Timers.** Auto-submit, section expiry and auto-resume run on every node (`FOR UPDATE SKIP LOCKED` + `@Version`) and are switched off together with the other jobs by `app.jobs.enabled=false`.
 
 Implementation notes (M1, see the repository `docker-compose.yml`):

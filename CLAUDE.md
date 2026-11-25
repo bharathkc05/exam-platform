@@ -58,7 +58,7 @@ cd backend
 ./gradlew test --tests '*AttemptTransitionsTest'
 ./gradlew flywayInfo
 
-# Frontend
+# Frontend (pnpm comes from Node's corepack: `corepack pnpm ...` if pnpm is not on PATH)
 cd frontend
 pnpm install && pnpm dev
 pnpm test            # vitest
