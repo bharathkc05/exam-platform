@@ -264,6 +264,7 @@ Each module also gets an `@ApplicationModuleTest` slice that boots only that mod
 | Caller → Callee | Method | Purpose |
 |---|---|---|
 | delivery → identity | `CohortFacade.members(cohortIds)` | Materialize exam eligibility at publish |
+| delivery → identity | `CohortFacade.existing(cohortIds)` | Reject unknown cohorts when an exam is configured (added M4) |
 | delivery → identity | `IdentityFacade.summaries(userIds)`, `accommodationDefaults(userId)` | Display names, default accommodations |
 | delivery → assessment | `PaperFacade.freeze(paperId)` / `validateForPublish(paperId)` | Freeze paper and materialize pools on exam publish |
 | delivery → assessment | `PaperFacade.resolveForAttempt(paperId, seed)` → `ResolvedPaper` | Deterministic pool sampling per attempt |
@@ -1429,6 +1430,15 @@ CREATE TABLE delivery.paper_snapshots (
 );
 CREATE INDEX ix_snapshots_exam ON delivery.paper_snapshots (exam_id);
 
+-- PRD SNP-3: per-candidate generation failures with reasons, kept until the examiner retries (added M4).
+CREATE TABLE delivery.snapshot_failures (
+  attempt_id     uuid PRIMARY KEY REFERENCES delivery.exam_attempts(id) ON DELETE CASCADE,
+  exam_id        uuid        NOT NULL,
+  reason         text        NOT NULL,
+  failures       int         NOT NULL DEFAULT 1,
+  last_failed_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE delivery.system_checks (
   id                  uuid PRIMARY KEY,
   attempt_id          uuid        NOT NULL REFERENCES delivery.exam_attempts(id),
@@ -1843,6 +1853,8 @@ Effective Judge0 concurrency = `min(Σ consumer threads, semaphore permits)`, wh
 | Method & path | Roles | Notes |
 |---|---|---|
 | POST `/api/exams` · PUT `/api/exams/{id}` | EXAMINER | DRAFT only |
+| GET `/api/exams` · GET `/api/exams/{id}` · GET `/api/exams/{id}/candidates` · GET `/api/exams/{id}/proctors` | EXAMINER (owners), ADMIN for detail/candidates/proctors | Owned exams, detail, materialized candidates with accommodations and attempt state, assignments (added M4) |
+| PUT `/api/exams/{id}/owners` | EXAMINER (owner) | `{coOwnerIds}`: co-owners share "own exams" rights; the creator always stays an owner (added M4) |
 | POST `/api/exams/{id}/publish` · `/unpublish` · `/cancel` · `/archive` | EXAMINER | Publish freezes paper, materializes candidates |
 | PUT `/api/exams/{id}/candidates/{userId}/accommodation` | EXAMINER, ADMIN | Mid-attempt: extra-time increases only |
 | PUT `/api/exams/{id}/proctors` | EXAMINER, ADMIN | Assignments |
@@ -2235,6 +2247,11 @@ Compose profiles:
 - `--profile code` adds Judge0 (P3).
 - `--profile live` adds LiveKit (P4).
 - `--profile observability` adds metrics.
+
+Implementation notes (M4):
+- Capabilities of a later phase than `app.platform.phase` (default `P1`) are rejected when an exam is configured, so an exam never promises AI or live proctoring before it exists. Raise the property when P2/P4 ship.
+- The delivery jobs (snapshot job, exam clock) can be disabled with `app.jobs.enabled=false`; integration tests drive them explicitly.
+- At publish, delivery creates one `NOT_STARTED` attempt per candidate (creation is not a state transition). Each snapshot-job pass also re-materializes cohort eligibility, so students added to a cohort later get an attempt and a snapshot (PRD EXM-6, F22).
 
 Implementation notes (M1, see the repository `docker-compose.yml`):
 - `minio` and `minio-init` use the source-built `examplatform/minio` image (AD-19); `mc` ships in the same image.

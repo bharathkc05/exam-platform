@@ -41,6 +41,8 @@ public abstract class InfrastructureContainers {
             .withEnv("DB_OWNER_PASSWORD", OWNER_PASSWORD)
             .withEnv("DB_APP_PASSWORD", APP_PASSWORD)
             .withEnv("TZ", "UTC")
+            // Same limit as docker compose; several cached Spring contexts share this server.
+            .withCommand("postgres", "-c", "max_connections=200", "-c", "timezone=UTC")
             .withCopyFileToContainer(
                     MountableFile.forHostPath(REPO_ROOT.resolve("deploy/postgres/init/00-roles.sh"), 0755),
                     "/docker-entrypoint-initdb.d/00-roles.sh");
@@ -66,6 +68,9 @@ public abstract class InfrastructureContainers {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", () -> "exam_app");
         registry.add("spring.datasource.password", () -> APP_PASSWORD);
+        // Small pools: each cached test context (full app, module tests) keeps its own pool open.
+        registry.add("spring.datasource.hikari.maximum-pool-size", () -> "8");
+        registry.add("spring.datasource.hikari.minimum-idle", () -> "1");
         registry.add("spring.flyway.user", () -> "exam_owner");
         registry.add("spring.flyway.password", () -> OWNER_PASSWORD);
         registry.add("spring.data.redis.host", REDIS::getHost);
@@ -76,6 +81,8 @@ public abstract class InfrastructureContainers {
         registry.add("app.storage.access-key", MINIO::getUserName);
         registry.add("app.storage.secret-key", MINIO::getPassword);
         registry.add("app.jwt.signing-key-pem", () -> JWT_PEM);
+        // Scheduled delivery jobs are driven explicitly by the tests that need them.
+        registry.add("app.jobs.enabled", () -> "false");
     }
 
     private static void createBuckets() {
