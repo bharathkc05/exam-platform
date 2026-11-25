@@ -55,12 +55,13 @@ public class UserAdminService {
     private final ActionLinks actionLinks;
     private final TokensValidAfterCheck tokensValidAfter;
     private final IdentityAudit audit;
+    private final DeferredSessions deferredSessions;
     private final UuidV7 ids;
     private final Clock clock;
 
     UserAdminService(UserRepository users, CohortRepository cohorts, RefreshTokenRepository refreshTokens,
                      IdentityQueries queries, ActionLinks actionLinks, TokensValidAfterCheck tokensValidAfter,
-                     IdentityAudit audit, UuidV7 ids, Clock clock) {
+                     IdentityAudit audit, DeferredSessions deferredSessions, UuidV7 ids, Clock clock) {
         this.users = users;
         this.cohorts = cohorts;
         this.refreshTokens = refreshTokens;
@@ -68,6 +69,7 @@ public class UserAdminService {
         this.actionLinks = actionLinks;
         this.tokensValidAfter = tokensValidAfter;
         this.audit = audit;
+        this.deferredSessions = deferredSessions;
         this.ids = ids;
         this.clock = clock;
     }
@@ -141,9 +143,13 @@ public class UserAdminService {
                         if (self) {
                             throw selfModification("deactivate your own account");
                         }
-                        user.deactivate(now);
-                        sessionsRevoked = true;
-                        audit.byUser(actor, IdentityAudit.USER_DEACTIVATED, IdentityAudit.USER, userId, origin, Map.of());
+                        // PRD AUTH-7: a running attempt keeps the session until it ends; the owner is flagged.
+                        var running = deferredSessions.running(userId);
+                        user.deactivate(now, running.isEmpty());
+                        sessionsRevoked = running.isEmpty();
+                        deferredSessions.flagDeactivation(userId, running);
+                        audit.byUser(actor, IdentityAudit.USER_DEACTIVATED, IdentityAudit.USER, userId, origin,
+                                Map.of("sessionsDeferredForAttempts", running.size()));
                     }
                     case ACTIVE -> {
                         user.reactivate(now);

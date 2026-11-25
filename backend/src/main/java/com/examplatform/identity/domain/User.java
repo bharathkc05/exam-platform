@@ -177,10 +177,29 @@ public class User {
 
     /** PRD AUTH-7: deactivation blocks login and revokes every session. */
     public void deactivate(Instant now) {
+        deactivate(now, true);
+    }
+
+    /**
+     * PRD AUTH-7: blocks new logins at once. With {@code revokeNow = false} (a running exam attempt) the live session
+     * is kept so the attempt can finish without silent loss; {@link #endDeferredSessions} revokes it afterwards.
+     */
+    public void deactivate(Instant now, boolean revokeNow) {
         if (status != UserStatus.ACTIVE && status != UserStatus.INVITED) {
             throw new IdentityRuleViolation("cannot deactivate a user in status " + status);
         }
         this.status = UserStatus.DEACTIVATED;
+        if (revokeNow) {
+            revokeSessions(now);
+        }
+        touch(now);
+    }
+
+    /** PRD AUTH-7: the deferred revocation once the last running attempt ended. Deactivated users only. */
+    public void endDeferredSessions(Instant now) {
+        if (status != UserStatus.DEACTIVATED) {
+            throw new IdentityRuleViolation("only deactivated users have deferred sessions (status " + status + ")");
+        }
         revokeSessions(now);
         touch(now);
     }

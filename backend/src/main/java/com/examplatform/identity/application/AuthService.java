@@ -55,17 +55,20 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final RateLimiter rateLimiter;
     private final IdentityAudit audit;
+    private final DeferredSessions deferredSessions;
     private final Clock clock;
     private final String dummyHash;
 
     AuthService(UserRepository users, RefreshTokenRepository refreshTokens, SessionIssuer sessions,
-                PasswordEncoder passwordEncoder, RateLimiter rateLimiter, IdentityAudit audit, Clock clock) {
+                PasswordEncoder passwordEncoder, RateLimiter rateLimiter, IdentityAudit audit,
+                DeferredSessions deferredSessions, Clock clock) {
         this.users = users;
         this.refreshTokens = refreshTokens;
         this.sessions = sessions;
         this.passwordEncoder = passwordEncoder;
         this.rateLimiter = rateLimiter;
         this.audit = audit;
+        this.deferredSessions = deferredSessions;
         this.clock = clock;
         this.dummyHash = passwordEncoder.encode("timing-equalizer-" + System.identityHashCode(this));
     }
@@ -128,7 +131,8 @@ public class AuthService {
             return new RefreshRejected();
         }
         // Lockout only gates password attempts; it must not let an attacker end the owner's live session.
-        Optional<User> user = users.findById(current.userId()).filter(u -> u.status() == UserStatus.ACTIVE);
+        // PRD AUTH-7: a user deactivated mid-attempt keeps refreshing until the attempt ends.
+        Optional<User> user = users.findById(current.userId()).filter(deferredSessions::keepsSession);
         if (user.isEmpty()) {
             refreshTokens.revokeFamily(current.familyId(), now);
             return new RefreshRejected();

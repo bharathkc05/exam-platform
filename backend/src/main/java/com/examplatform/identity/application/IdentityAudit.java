@@ -22,6 +22,7 @@ class IdentityAudit {
     static final String USER_ROLE_CHANGED = "USER_ROLE_CHANGED";
     static final String USER_DEACTIVATED = "USER_DEACTIVATED";
     static final String USER_REACTIVATED = "USER_REACTIVATED";
+    static final String USER_SESSIONS_REVOKED = "USER_SESSIONS_REVOKED";
     static final String ACTION_LINK_ISSUED = "ACTION_LINK_ISSUED";
     static final String INVITE_ACCEPTED = "INVITE_ACCEPTED";
     static final String PASSWORD_RESET_REQUESTED = "PASSWORD_RESET_REQUESTED";

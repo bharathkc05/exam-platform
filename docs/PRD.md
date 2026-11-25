@@ -94,7 +94,7 @@ Requirement IDs are stable. Each is tagged with its phase. "MUST" is mandatory f
   - A second session opening the same attempt while the lock is alive is blocked with "Exam open on another device."
   - If the lock has expired (no heartbeat for over 60 s), the new session may take over. This raises `DEVICE_CHANGE`, and the old session is force-disconnected on its next request.
   - A PROCTOR or ADMIN can force-release a lock (audited).
-- **AUTH-7** Account deactivation immediately revokes refresh tokens. A candidate deactivated mid-attempt continues until the attempt ends (no silent loss), and the event is flagged to the exam owner.
+- **AUTH-7** Account deactivation immediately blocks new logins and revokes all sessions. A candidate deactivated mid-attempt continues until the attempt ends (no silent loss): the existing session, including refresh, stays usable while an attempt runs and is revoked when it ends. The event is flagged to the exam owner (`ACCOUNT_DEACTIVATED`).
 
 ### 5.2 Users & Cohorts (P1)
 
@@ -329,6 +329,7 @@ Design note: blocking overlays are client-side and don't change attempt state. O
 | HEARTBEAT_LOST | 3 consecutive missed 15 s heartbeats while IN_PROGRESS | 10 | MEDIUM | P1 |
 | DEVICE_CHANGE | Session takeover (AUTH-6) | 15 | HIGH | P1 |
 | LATE_SYNC_REJECTED | Save after grace | 0 | INFO | P1 |
+| ACCOUNT_DEACTIVATED | Candidate's account deactivated during a running attempt (AUTH-7) | 0 | INFO | P1 |
 | FACE_MISSING | No face ≥ 5 s | 8 | MEDIUM | P2 |
 | MULTIPLE_FACES | > 1 face ≥ 3 s | 20 | HIGH | P2 |
 | HEAD_POSE_DEVIATION | Yaw/pitch beyond baseline ± threshold (default 30°/20°) ≥ 5 s | 4 | LOW | P2 |
