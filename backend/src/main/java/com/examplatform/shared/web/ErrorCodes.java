@@ -61,6 +61,10 @@ public final class ErrorCodes {
     public static final String SECTION_LOCKED = "SECTION_LOCKED";
     public static final String INVALID_ANSWER = "INVALID_ANSWER";
 
+    // delivery: grading and results (M7)
+    public static final String OVERRIDE_REJECTED = "OVERRIDE_REJECTED";
+    public static final String RESULTS_NOT_RELEASED = "RESULTS_NOT_RELEASED";
+
     private ErrorCodes() {
     }
 

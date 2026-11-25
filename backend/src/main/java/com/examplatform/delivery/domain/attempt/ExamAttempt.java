@@ -10,6 +10,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import jakarta.persistence.Version;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -92,6 +94,15 @@ public class ExamAttempt {
 
     @Column(name = "terminated_reason")
     private String terminatedReason;
+
+    @Column(name = "total_score")
+    private BigDecimal totalScore;
+
+    @Column(name = "review_hold", nullable = false)
+    private boolean reviewHold;
+
+    @Column(name = "invalidated", nullable = false)
+    private boolean invalidated;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -305,6 +316,34 @@ public class ExamAttempt {
         record(Kind.TERMINATED, now, actorId, reason);
     }
 
+    // ---- grading (PRD GRD-1, GRD-4, GRD-6) ---------------------------------------------------------------
+
+    /** SUBMITTED / AUTO_SUBMITTED / TERMINATED → GRADING. */
+    public void beginGrading(Instant now) {
+        state = AttemptTransitions.next(state, AttemptCommand.BEGIN_GRADING);
+        record(Kind.GRADING_STARTED, now, null, null);
+    }
+
+    /**
+     * GRADING → GRADED once every item is evaluated (GRD-4).
+     *
+     * @param reason {@code null} for the first grading, otherwise why the total changed (e.g. a regrade)
+     * @return the previous total, {@code null} on first grading
+     */
+    public BigDecimal completeGrading(BigDecimal total, UUID actorId, String reason, Instant now) {
+        state = AttemptTransitions.next(state, AttemptCommand.COMPLETE_GRADING);
+        BigDecimal previous = totalScore;
+        totalScore = total.setScale(2, RoundingMode.HALF_UP);
+        record(Kind.GRADED, now, actorId, reason);
+        return previous;
+    }
+
+    /** GRD-6: GRADED → GRADING for a regrade; the old total stays until the new one is computed. */
+    public void reopenForRegrade(UUID actorId, String reason, Instant now) {
+        state = AttemptTransitions.next(state, AttemptCommand.REGRADE);
+        record(Kind.GRADING_STARTED, now, actorId, reason);
+    }
+
     public List<AttemptLifecycleEvent> drainEvents() {
         List<AttemptLifecycleEvent> drained = List.copyOf(pendingEvents);
         pendingEvents.clear();
@@ -426,6 +465,20 @@ public class ExamAttempt {
 
     public String terminatedReason() {
         return terminatedReason;
+    }
+
+    public BigDecimal totalScore() {
+        return totalScore;
+    }
+
+    /** RES-1: withheld while a review case is unresolved (maintained from M8). */
+    public boolean reviewHold() {
+        return reviewHold;
+    }
+
+    /** GRD-7: a review outcome invalidated the attempt (maintained from M8). */
+    public boolean invalidated() {
+        return invalidated;
     }
 
     public Long version() {

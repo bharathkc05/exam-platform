@@ -39,7 +39,9 @@ public class AttemptNotifications {
             return;
         }
         AttemptLifecycleEvent event = envelope.payload();
-        pushType(event.kind()).ifPresent(type -> fanout.publishToUser(event.userId().toString(), DESTINATION,
+        // GRD-6: a regrade (GRADED with a reason) tells the candidate their result may have changed.
+        boolean regraded = event.kind() == AttemptLifecycleEvent.Kind.GRADED && event.reason() != null;
+        (regraded ? Optional.of("RESULT_UPDATED") : pushType(event.kind())).ifPresent(type -> fanout.publishToUser(event.userId().toString(), DESTINATION,
                 new AttemptEventPush(type, event.attemptId(), event.at(), event.deadline())));
     }
 

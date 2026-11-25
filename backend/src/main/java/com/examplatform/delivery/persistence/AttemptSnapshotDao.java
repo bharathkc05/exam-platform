@@ -96,6 +96,19 @@ public class AttemptSnapshotDao {
                 .optional();
     }
 
+    /** All snapshots of an exam (dashboard statistics per paper item and question version, PRD RES-3). */
+    public List<SnapshotRow> snapshotsForExam(UUID examId) {
+        return jdbc.sql("""
+                        SELECT attempt_id, exam_id, seed, content::text AS content, generated_at
+                          FROM delivery.paper_snapshots WHERE exam_id = :exam
+                        """)
+                .param("exam", examId)
+                .query((rs, n) -> new SnapshotRow(rs.getObject("attempt_id", UUID.class),
+                        rs.getObject("exam_id", UUID.class), rs.getLong("seed"), rs.getString("content"),
+                        rs.getObject("generated_at", OffsetDateTime.class).toInstant()))
+                .list();
+    }
+
     public void recordFailure(UUID attemptId, UUID examId, String reason, Instant now) {
         jdbc.sql("""
                         INSERT INTO delivery.snapshot_failures (attempt_id, exam_id, reason, failures, last_failed_at)
@@ -142,6 +155,12 @@ public class AttemptSnapshotDao {
     public boolean hasUnfinishedAttempts(UUID examId) {
         return jdbc.sql("SELECT EXISTS (SELECT 1 FROM delivery.exam_attempts WHERE exam_id = :exam AND status IN (:statuses))")
                 .param("exam", examId).param("statuses", BLOCKING_CLOSE).query(Boolean.class).single();
+    }
+
+    /** PRD RES-1 AFTER_REVIEW: whether any attempt is withheld by an unresolved review case. */
+    public boolean hasReviewHolds(UUID examId) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM delivery.exam_attempts WHERE exam_id = :exam AND review_hold)")
+                .param("exam", examId).query(Boolean.class).single();
     }
 
     /** Whether the candidate's attempt has left NOT_STARTED/READY (PRD ACC-4). */

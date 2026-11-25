@@ -418,7 +418,7 @@ public class ExamService {
         return value == null ? fallback : value;
     }
 
-    private ExamViews.ExamView view(Exam exam) {
+    ExamViews.ExamView view(Exam exam) {
         ExamSettings s = exam.settings();
         return new ExamViews.ExamView(exam.id(), s.title(), s.instructions(), s.paperId(), exam.status(),
                 s.window().entryOpensAt(), s.window().entryClosesAt(), s.window().hardCloseAt(),

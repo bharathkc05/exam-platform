@@ -27,6 +27,11 @@ class DeliveryEvents {
     static final String ACCOMMODATION_CHANGED = "ACCOMMODATION_CHANGED";
     static final String SNAPSHOTS_GENERATED = "SNAPSHOTS_GENERATED";
     static final String SNAPSHOT_RETRY = "SNAPSHOT_RETRY";
+    static final String RESULTS_RELEASED = "RESULTS_RELEASED";
+    static final String EXAM_ARCHIVED = "EXAM_ARCHIVED";
+    static final String REGRADE_REQUESTED = "REGRADE_REQUESTED";
+    static final String LATE_ANSWER_DECIDED = "LATE_ANSWER_DECIDED";
+    static final String RESULTS_EXPORTED = "RESULTS_EXPORTED";
 
     static final String EXAM = "Exam";
 

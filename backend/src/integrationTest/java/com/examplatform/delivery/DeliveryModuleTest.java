@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 
+import com.examplatform.assessment.api.GradingFacade;
 import com.examplatform.assessment.api.PaperFacade;
 import com.examplatform.assessment.api.PaperStatus;
 import com.examplatform.assessment.api.PaperSummary;
@@ -55,6 +56,7 @@ class DeliveryModuleTest extends InfrastructureContainers {
 
     @MockitoBean PaperFacade papers;
     @MockitoBean QuestionContentFacade content;
+    @MockitoBean GradingFacade grading;
     @MockitoBean CohortFacade cohorts;
     @MockitoBean IdentityFacade identity;
 

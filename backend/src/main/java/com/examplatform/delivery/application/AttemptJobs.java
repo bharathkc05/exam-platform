@@ -15,11 +15,19 @@ import org.springframework.stereotype.Component;
 class AttemptJobs {
 
     private final AttemptTimekeeper timekeeper;
+    private final GradingOrchestrator grading;
     private final Clock clock;
 
-    AttemptJobs(AttemptTimekeeper timekeeper, Clock clock) {
+    AttemptJobs(AttemptTimekeeper timekeeper, GradingOrchestrator grading, Clock clock) {
         this.timekeeper = timekeeper;
+        this.grading = grading;
         this.clock = clock;
+    }
+
+    /** PRD GRD-1: catches attempts whose lifecycle event arrived inside the save grace, or was missed. */
+    @Scheduled(fixedDelayString = "PT5S", initialDelayString = "PT8S")
+    void gradingSweep() {
+        grading.gradeDue(clock.instant());
     }
 
     /** PRD ATT-5, NFR-4: within 5 s of the deadline. */

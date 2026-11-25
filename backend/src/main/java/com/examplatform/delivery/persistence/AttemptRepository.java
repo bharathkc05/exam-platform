@@ -40,6 +40,10 @@ public interface AttemptRepository extends JpaRepository<ExamAttempt, UUID> {
             """, nativeQuery = true)
     List<ExamAttempt> lockExpiredSections(@Param("graceEnd") Instant graceEnd, @Param("limit") int limit);
 
+    /** PRD GRD-1: claims one attempt for grading or regrading; empty if another node holds it. */
+    @Query(value = "SELECT * FROM delivery.exam_attempts WHERE id = :id FOR UPDATE SKIP LOCKED", nativeQuery = true)
+    Optional<ExamAttempt> lockForGrading(@Param("id") UUID id);
+
     /** PRD LIV-4, F15: attempts paused longer than their exam's maxPauseMinutes. */
     @Query(value = """
             SELECT a.* FROM delivery.exam_attempts a

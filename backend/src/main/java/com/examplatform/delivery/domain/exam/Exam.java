@@ -190,6 +190,42 @@ public class Exam {
         pendingEvents.add(new ExamLifecycleEvent(id, ExamLifecycleEvent.Kind.CLOSED, now));
     }
 
+    /** PRD RES-1, §7.2: CLOSED → RESULTS_RELEASED (manually, at hard close, or after review). */
+    public void release(Instant now) {
+        require(status == ExamStatus.CLOSED, "results can be released only once the exam is CLOSED");
+        this.status = ExamStatus.RESULTS_RELEASED;
+        this.releasedAt = now;
+        pendingEvents.add(new ExamLifecycleEvent(id, ExamLifecycleEvent.Kind.RESULTS_RELEASED, now));
+    }
+
+    /** PRD §7.2: RESULTS_RELEASED → ARCHIVED, manually or 365 days after release. Archived exams are read-only. */
+    public void archive(Instant now) {
+        require(status == ExamStatus.RESULTS_RELEASED, "only exams with released results can be archived");
+        this.status = ExamStatus.ARCHIVED;
+        pendingEvents.add(new ExamLifecycleEvent(id, ExamLifecycleEvent.Kind.ARCHIVED, now));
+    }
+
+    public Instant releasedAt() {
+        return releasedAt;
+    }
+
+    public ResultReleaseMode releaseMode() {
+        return releaseMode;
+    }
+
+    public ResultVisibility visibility() {
+        return visibility;
+    }
+
+    public boolean floorTotalAtZero() {
+        return floorTotalAtZero;
+    }
+
+    /** Results are visible to candidates (RES-1, RES-2). */
+    public boolean resultsReleased() {
+        return status == ExamStatus.RESULTS_RELEASED || status == ExamStatus.ARCHIVED;
+    }
+
     public void snapshotsRunning() {
         this.snapshotJobStatus = SnapshotJobStatus.RUNNING;
     }

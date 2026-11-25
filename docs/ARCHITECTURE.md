@@ -1862,7 +1862,8 @@ Effective Judge0 concurrency = `min(Σ consumer threads, semaphore permits)`, wh
 | PUT `/api/exams/{id}/candidates/{userId}/accommodation` | EXAMINER, ADMIN | Mid-attempt: extra-time increases only |
 | PUT `/api/exams/{id}/proctors` | EXAMINER, ADMIN | Assignments |
 | GET `/api/exams/{id}/snapshot-job` · POST `/api/exams/{id}/snapshot-job/retry` | EXAMINER | |
-| GET `/api/exams/{id}/dashboard` · GET `/api/exams/{id}/results.csv` | EXAMINER | |
+| GET `/api/exams/{id}/dashboard` · GET `/api/exams/{id}/results.csv?includeInvalidated=` | EXAMINER (owners), ADMIN | |
+| GET `/api/exams/{id}/late-answers` · GET `/api/exams/{id}/attempts/{attemptId}/score-history` | EXAMINER (owners), ADMIN | SAV-5 review list; GRD-6 history (added M7) |
 | POST `/api/exams/{id}/regrades` | EXAMINER | `{paperItemId, questionId, payloadOverride?, ruleOverride?, reason}` → 202 |
 | POST `/api/exams/{id}/release` | EXAMINER | MANUAL mode |
 | POST `/api/attempts/{id}/late-answers/{lateId}/decision` | EXAMINER | ACCEPTED triggers regrade of item |
@@ -2284,6 +2285,16 @@ Implementation notes (M6):
 - **Watermark.** The text is an SVG data-URI tile, so it is not editable DOM text. A MutationObserver plus a 5 s computed-style check report WATERMARK_TAMPERED at most once per 30 s and re-render the layer.
 - **Spotlight.** A CSS radial mask; hit-testing is unaffected, so the whole option row stays clickable (SPT-3).
 - **UI layout.** The candidate UI follows the familiar coding-assessment layout (dark top bar with section tabs, timer and Submit; numbered question rail; statement/answer split; footer navigation) under this platform's own neutral branding.
+
+Implementation notes (M7):
+- **Grading API.** `GradingFacade.grade(examId, requests)` grades a whole attempt in one call. Requests carry stable option IDs: delivery maps the stored opaque IDs back through the snapshot. The response carries scores and key-free explanations only.
+- **Overrides.** `createOverride` checks that the paper item belongs to the exam's paper and serves that question version (FIXED, or a frozen pool member). A corrected key must keep the type and, for MCQ, the option IDs, and must pass the authoring validators.
+- **When grading runs.** It is triggered by `delivery-grading` (lifecycle event) and by a 5 s sweep on every node. An attempt auto-submitted at its deadline is graded only after `deadline + 5 s` (the save grace). Each attempt is claimed with `FOR UPDATE SKIP LOCKED`. Grading goes SUBMITTED/AUTO_SUBMITTED/TERMINATED → GRADING → GRADED in one transaction, with item scores, a `score_history` row (INITIAL_GRADING) and the GRADING_STARTED and GRADED events.
+- **Regrade.** A regrade creates the override and then re-scores every GRADED attempt whose snapshot contains that paper item and question version (GRADED → GRADING → GRADED, history with reason and actor). Attempts not yet graded pick the override up automatically. A GRADED event with a reason is pushed to the candidate as RESULT_UPDATED (GRD-6). An accepted late answer re-scores the same way (reason LATE_ANSWER_ACCEPTED).
+- **Release.** MANUAL releases via `POST /release`. The exam clock releases AT_HARD_CLOSE exams once CLOSED, and AFTER_REVIEW exams once no attempt has `review_hold` (holds are maintained from the review lifecycle in M8). It archives exams 365 days after release.
+- **Candidate results.** `GET /api/me/results/{attemptId}` returns RELEASED, UNDER_REVIEW (withheld, or not yet graded) or INVALIDATED (no score). FULL_REVIEW shows the questions as delivered, the candidate's answers, marks and explanations, but **no correct answers**: CLAUDE.md invariant 2 conflicts with PRD RES-2 here, and this is pending the product owner's decision.
+- **Dashboard.** It reports counts by state, absentees (derived), withheld/invalidated counts, score statistics with a 10-bucket histogram, and per (paper item, question version) difficulty p and discrimination D (upper − lower 27 % by total). The flag summary and review progress join with the M8 review queue.
+- **CSV.** RFC 4180 quoting with a formula-injection guard. Invalidated attempts are excluded unless `includeInvalidated=true`. Withheld and absent attempts are marked. Each export is audited.
 
 Implementation notes (M1, see the repository `docker-compose.yml`):
 - `minio` and `minio-init` use the source-built `examplatform/minio` image (AD-19); `mc` ships in the same image.
