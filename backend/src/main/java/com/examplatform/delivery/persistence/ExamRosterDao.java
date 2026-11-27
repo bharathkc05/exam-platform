@@ -189,6 +189,18 @@ public class ExamRosterDao {
                 .query(Boolean.class).single();
     }
 
+    /** Exams the proctor is assigned to, whole or for some candidates. */
+    public List<UUID> examsAssignedTo(UUID proctorId) {
+        return jdbc.sql("SELECT DISTINCT exam_id FROM delivery.proctor_assignments WHERE proctor_id = :proctor")
+                .param("proctor", proctorId).query(UUID.class).list();
+    }
+
+    /** Whether the proctor has any assignment in the exam. */
+    public boolean hasAnyAssignment(UUID examId, UUID proctorId) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM delivery.proctor_assignments WHERE exam_id = :exam AND proctor_id = :proctor)")
+                .param("exam", examId).param("proctor", proctorId).query(Boolean.class).single();
+    }
+
     private static OffsetDateTime utc(Instant instant) {
         return OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
     }

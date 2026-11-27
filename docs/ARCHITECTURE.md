@@ -273,7 +273,8 @@ Each module also gets an `@ApplicationModuleTest` slice that boots only that mod
 | delivery → assessment | `GradingFacade.createOverride(examId, paperItemId, OverrideDto)` | Regrade (PRD:GRD-6) |
 | proctoring → delivery | `AttemptQueryFacade.context(attemptId)` → `AttemptContext` | Ownership, state, examId, capabilities, baseline key |
 | proctoring → delivery | `AttemptCommandFacade.pause/resume/extend/terminate(...)` | Proctor commands (AD-8) |
-| proctoring → delivery | `ExamQueryFacade.proctoringConfig(examId)`, `isAssignedProctor(examId, proctorId)` | Authorization and config |
+| proctoring → delivery | `ExamQueryFacade.isOwner(examId, userId)`, `isAssignedProctor(examId, proctorId, candidateId)`, `examsAccessibleTo(userId)`, `title(examId)` | Review authorization and queue scope (M8; `proctoringConfig` arrives with live proctoring) |
+| delivery → assessment | `GradingFacade.releasedKeys(examId, keyRequests)` | RES-2 correct answers for a **released** FULL_REVIEW result only; stable option IDs are mapped to the candidate's opaque IDs by delivery (CLAUDE.md invariant 2 exception, added M8) |
 | proctoring → identity | `IdentityFacade.summaries(userIds)` | Review/live tiles |
 | identity → delivery (SPI) | `shared.attempts.RunningAttempts.forUser(userId)`, implemented by delivery | PRD AUTH-7: defer session revocation while an attempt runs (added M6). An SPI in `shared` keeps identity free of a dependency on delivery |
 | execution → delivery | `AttemptQueryFacade.codeItemContext(attemptId, itemKey, userId)` → `CodeItemContext` | Validates ownership + IN_PROGRESS, returns questionVersionId |
@@ -1702,7 +1703,7 @@ CREATE TABLE execution.similarity_pairs (
 );
 
 -- ============ audit ============
-CREATE SEQUENCE audit.audit_seq;
+-- (M8) No sequence object: gapless seq numbers come from chain_head, which is locked per append.
 CREATE TABLE audit.audit_logs (
   seq          bigint      NOT NULL,
   event_id     uuid        NOT NULL,
@@ -1895,6 +1896,8 @@ Effective Judge0 concurrency = `min(Σ consumer threads, semaphore permits)`, wh
 | POST `/api/proctor/attempts/{id}/warn` · `/message` · `/capture` · `/notes` | PROCTOR | Warn raises PROCTOR_WARNING |
 | GET `/api/review/cases?examId=&status=&band=&code=&assignee=` | PROCTOR, EXAMINER, ADMIN | Queue (sorted per PRD:REV-2) |
 | GET `/api/review/cases/{id}` | same | Timeline, flags, evidence refs, replay links |
+| POST `/api/review/cases/{id}/notes` · POST `/api/review/attempts/{attemptId}/case` | reviewers · EXAMINER (owner), ADMIN | Notes; REV-1 manual case (added M8) |
+| GET `/api/exams/{examId}/flag-summary` | PROCTOR (assigned), EXAMINER (owner), ADMIN | RES-3 flag counts per code, cases per status, attempts per band (added M8) |
 | POST `/api/review/cases/{id}/claim` · `/release` · `/resolve` · `/reopen` | per PRD:REV-5 | `resolve {outcome, note}` |
 | POST `/api/review/flags/{flagId}/dismiss` | reviewers | `{reason}` |
 | GET `/api/evidence/{id}/url` | reviewers | 5-min presigned GET; audited |
@@ -2295,6 +2298,16 @@ Implementation notes (M7):
 - **Candidate results.** `GET /api/me/results/{attemptId}` returns RELEASED, UNDER_REVIEW (withheld, or not yet graded) or INVALIDATED (no score). FULL_REVIEW shows the questions as delivered, the candidate's answers, marks and explanations, but **no correct answers**: CLAUDE.md invariant 2 conflicts with PRD RES-2 here, and this is pending the product owner's decision.
 - **Dashboard.** It reports counts by state, absentees (derived), withheld/invalidated counts, score statistics with a 10-bucket histogram, and per (paper item, question version) difficulty p and discrimination D (upper − lower 27 % by total). The flag summary and review progress join with the M8 review queue.
 - **CSV.** RFC 4180 quoting with a formula-injection guard. Invalidated attempts are excluded unless `includeInvalidated=true`. Withheld and absent attempts are marked. Each export is audited.
+
+Implementation notes (M8):
+- **Flag storage.** Client flags are stored by the telemetry endpoint. Server flags (from delivery, identity, and proctoring's own HeartbeatMonitor) are stored by `proctoring-review-indexer` when they arrive without a `flagId`. Every flag triggers a `RiskScorer` recomputation into `attempt_risk`: sum of weights × occurrences, 3× cap per code, dismissed flags excluded, any CRITICAL → HIGH.
+- **Case creation.** A review case opens at MEDIUM or above or on a CRITICAL flag (REV-1), when an attempt is terminated (`proctoring-live`), or by an examiner (`POST /api/review/attempts/{id}/case`). Open cases track band and flag count, and their submission time orders the queue (REV-2).
+- **Holds.** Case events (`proctoring.review.lifecycle`: OPENED, BAND_CHANGED, RESOLVED, REOPENED) drive `delivery-review-holds`. OPENED/REOPENED set `review_hold`; RESOLVED clears it; an INVALIDATED outcome sets `invalidated`, which a reopen clears. AFTER_REVIEW release waits for no holds (M7).
+- **Review access.** ADMIN everywhere; EXAMINER for owned exams; PROCTOR for assigned candidates. A PROCTOR choosing INVALIDATED escalates the case (back to OPEN, `escalated`, ESCALATION note) for the exam owner (REV-5). Claims idle for 30 minutes are released by a leader job (REV-4). Every action is audited.
+- **HEARTBEAT_LOST.** Raised once per silence: the IN_PROGRESS attempt's `hb:attempts` score is older than 45 s and no HEARTBEAT_LOST flag exists since that heartbeat. There is a 60 s startup grace, and ended attempts are removed from the ZSET.
+- **Audit chain.** `hash = SHA-256(prevHash ‖ canonical(seq, eventId, occurredAt ms, actor, role, action, target, exam, attempt, ip, reason, canonical details))`. Canonical details sort keys and normalize numbers, so the jsonb round trip does not change the hash. The writer appends under the locked `chain_head` and dedupes by eventId. `POST /api/admin/audit/verify` walks the chain and reports the first missing, unlinked or altered row, or a head mismatch. `audit_logs` is append-only by trigger and grants. The audit search is ADMIN-only for now: the examiner view of their own exams would need an audit → delivery dependency.
+- **Partition maintenance.** `delivery.answer_revisions` was missing its partition-maintenance bean since M5; it is registered now.
+- **Correct answers.** Released FULL_REVIEW results now include `correctAnswer` per item: opaque option IDs, the true/false value, or accepted answers per blank, honouring regrade overrides (RES-2).
 
 Implementation notes (M1, see the repository `docker-compose.yml`):
 - `minio` and `minio-init` use the source-built `examplatform/minio` image (AD-19); `mc` ships in the same image.

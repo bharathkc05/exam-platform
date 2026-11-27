@@ -29,7 +29,7 @@ class AttemptQueryFacadeService implements AttemptQueryFacade {
             Set<String> capabilities = exam.capabilities().values().stream().map(Enum::name)
                     .collect(Collectors.toSet());
             return new AttemptContext(attempt.id(), attempt.examId(), attempt.userId(), attempt.state().name(),
-                    capabilities);
+                    capabilities, attempt.submittedAt());
         }));
     }
 }

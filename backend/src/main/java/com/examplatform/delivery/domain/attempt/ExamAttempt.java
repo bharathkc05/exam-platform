@@ -344,6 +344,23 @@ public class ExamAttempt {
         record(Kind.GRADING_STARTED, now, actorId, reason);
     }
 
+    // ---- review outcomes (PRD RES-1, GRD-7) ---------------------------------------------------------------
+
+    /** RES-1: a result is withheld while its review case is unresolved. Never touches state or score (FLG-4). */
+    public void holdForReview(boolean held) {
+        this.reviewHold = held;
+    }
+
+    /** GRD-7: the review outcome INVALIDATED; the computed score is kept internally but not shown. */
+    public void invalidate() {
+        this.invalidated = true;
+    }
+
+    /** An ADMIN reopening a case lifts a previous invalidation until the new outcome. */
+    public void clearInvalidation() {
+        this.invalidated = false;
+    }
+
     public List<AttemptLifecycleEvent> drainEvents() {
         List<AttemptLifecycleEvent> drained = List.copyOf(pendingEvents);
         pendingEvents.clear();
