@@ -6,13 +6,15 @@ import com.examplatform.audit.persistence.AuditDao;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * PRD AUD-2 "verify chain": walks every row in sequence order, recomputes each hash from the previous one and the
  * stored content, and reports the first break: an edited row, a missing or reordered row, or a head that does not
- * match the last row.
+ * match the last row. It verifies up to the head read at the start, in one REPEATABLE READ snapshot, so rows the
+ * audit writer appends meanwhile are checked next time instead of being reported as a break.
  */
 @Service
 public class ChainVerifier {
@@ -31,18 +33,21 @@ public class ChainVerifier {
         this.json = json;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Report verify() {
         AuditDao.Head head = dao.head();
         byte[] expectedPrev = HashChain.genesis();
         long expectedSeq = 1;
         long checked = 0;
-        while (true) {
+        while (expectedSeq <= head.lastSeq()) {
             List<AuditDao.Row> page = dao.page(expectedSeq - 1, PAGE);
             if (page.isEmpty()) {
                 break;
             }
             for (AuditDao.Row row : page) {
+                if (row.seq() > head.lastSeq()) {
+                    break;
+                }
                 if (row.seq() != expectedSeq) {
                     return new Report(false, checked, expectedSeq, "Row " + expectedSeq + " is missing", head.lastSeq());
                 }
