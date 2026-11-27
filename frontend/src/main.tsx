@@ -6,7 +6,9 @@ import type { Role } from '@/lib/api/types';
 import { Page, Spinner } from '@/components/ui';
 import { AuditPage } from '@/features/admin/AuditPage';
 import { CohortDetailPage, CohortsPage } from '@/features/admin/CohortsPage';
+import { PrivacyRequestsPage } from '@/features/admin/PrivacyRequestsPage';
 import { UsersPage } from '@/features/admin/UsersPage';
+import { PrivacyPage } from '@/features/privacy/PrivacyPage';
 import { BankPage } from '@/features/authoring/BankPage';
 import { BanksPage } from '@/features/authoring/BanksPage';
 import { PaperEditorPage } from '@/features/authoring/PaperEditorPage';
@@ -76,6 +78,7 @@ const router = createBrowserRouter([
           { path: '/attempts/:attemptId/check', element: <SystemCheckPage /> },
           { path: '/attempts/:attemptId', element: <ExamPage /> },
           { path: '/results/:attemptId', element: <ResultPage /> },
+          { path: '/me/privacy', element: <PrivacyPage /> },
         ],
       },
       {
@@ -115,6 +118,7 @@ const router = createBrowserRouter([
           { path: '/admin/cohorts', element: <CohortsPage /> },
           { path: '/admin/cohorts/:cohortId', element: <CohortDetailPage /> },
           { path: '/admin/audit', element: <AuditPage /> },
+          { path: '/admin/privacy', element: <PrivacyRequestsPage /> },
         ],
       },
     ],

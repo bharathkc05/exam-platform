@@ -17,6 +17,7 @@ const TABS: Record<Role, { to: string; label: string }[]> = {
     { to: '/live', label: 'Live' },
     { to: '/review', label: 'Review' },
     { to: '/admin/audit', label: 'Audit' },
+    { to: '/admin/privacy', label: 'Privacy' },
   ],
   PROCTOR: [
     { to: '/live', label: 'Live' },

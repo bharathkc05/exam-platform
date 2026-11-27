@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { Alert, AppHeader, Button, LinkButton, Page, Spinner, Tag } from '@/components/ui';
 import { useLogout, useMe } from '@/features/auth/session';
 import { api } from '@/lib/api/client';
@@ -38,6 +39,7 @@ export function MyExamsPage() {
   return (
     <Page header={
       <AppHeader>
+        <Link to="/me/privacy" className="hover:text-white hover:underline">Privacy &amp; my data</Link>
         <span>{me.data?.fullName}</span>
         <Button variant="dark" onClick={() => logout.mutate()}>Sign out</Button>
       </AppHeader>
