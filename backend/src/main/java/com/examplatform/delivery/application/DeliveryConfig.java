@@ -1,12 +1,20 @@
 package com.examplatform.delivery.application;
 
-import com.examplatform.delivery.domain.exam.PlatformPhase;
+import com.examplatform.delivery.domain.exam.ProctoringCapability;
+import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * @param phase the delivered platform phase (PRD §4); capabilities of later phases are rejected until it is raised
+ * @param enabledCapabilities proctoring capabilities this deployment offers (AD-20); exams asking for any other are
+ *                            rejected. Deferred AI proctoring and evidence snapshots stay off until they ship.
  */
 @ConfigurationProperties("app.platform")
-record DeliveryConfig(@DefaultValue("P1") PlatformPhase phase) {
+record DeliveryConfig(
+        @DefaultValue({"LOCKDOWN", "SCREEN_SHARE_REQUIRED", "WEBCAM_REQUIRED", "LIVE_PROCTORING"})
+        Set<ProctoringCapability> enabledCapabilities) {
+
+    DeliveryConfig {
+        enabledCapabilities = Set.copyOf(enabledCapabilities);
+    }
 }

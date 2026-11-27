@@ -201,6 +201,38 @@ public class ExamRosterDao {
                 .param("exam", examId).param("proctor", proctorId).query(Boolean.class).single();
     }
 
+    /** Live-proctored exams in SCHEDULED or OPEN; {@code proctorId == null} lists all of them (PRD LIV-2). */
+    public List<LiveExamRow> liveExams(UUID proctorId, UUID examId) {
+        StringBuilder sql = new StringBuilder("""
+                SELECT e.id, e.title, e.status, e.entry_opens_at,
+                       e.hard_close_at + make_interval(secs => coalesce(
+                           (SELECT max(c.extra_time_seconds) FROM delivery.exam_candidates c WHERE c.exam_id = e.id), 0))
+                           AS effective_close_at
+                  FROM delivery.exams e
+                 WHERE 'LIVE_PROCTORING' = ANY (e.capabilities) AND e.status IN ('SCHEDULED', 'OPEN')
+                """);
+        if (proctorId != null) {
+            sql.append(" AND EXISTS (SELECT 1 FROM delivery.proctor_assignments p WHERE p.exam_id = e.id AND p.proctor_id = :proctor)");
+        }
+        if (examId != null) {
+            sql.append(" AND e.id = :exam");
+        }
+        sql.append(" ORDER BY e.entry_opens_at, e.id");
+        var statement = jdbc.sql(sql.toString());
+        if (proctorId != null) {
+            statement = statement.param("proctor", proctorId);
+        }
+        if (examId != null) {
+            statement = statement.param("exam", examId);
+        }
+        return statement.query((rs, n) -> new LiveExamRow(rs.getObject("id", UUID.class), rs.getString("title"),
+                rs.getString("status"), rs.getObject("entry_opens_at", OffsetDateTime.class).toInstant(),
+                rs.getObject("effective_close_at", OffsetDateTime.class).toInstant())).list();
+    }
+
+    public record LiveExamRow(UUID id, String title, String status, Instant entryOpensAt, Instant effectiveCloseAt) {
+    }
+
     private static OffsetDateTime utc(Instant instant) {
         return OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
     }

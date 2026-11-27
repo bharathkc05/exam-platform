@@ -4,27 +4,17 @@ import java.util.EnumSet;
 import java.util.Set;
 
 /**
- * Individually toggled proctoring features (PRD EXM-2, ARCHITECTURE §3.5) with their dependencies and the phase
- * that delivers them.
+ * Individually toggled proctoring features (PRD EXM-2, ARCHITECTURE §3.5) with their dependencies. Which of them a
+ * deployment offers is configured, not derived from the phase (AD-20).
  */
 public enum ProctoringCapability {
 
-    LOCKDOWN(PlatformPhase.P1),
-    SCREEN_SHARE_REQUIRED(PlatformPhase.P1),
-    WEBCAM_REQUIRED(PlatformPhase.P1),
-    AI_FACE_MONITORING(PlatformPhase.P2),
-    EVIDENCE_SNAPSHOTS(PlatformPhase.P2),
-    LIVE_PROCTORING(PlatformPhase.P4);
-
-    private final PlatformPhase phase;
-
-    ProctoringCapability(PlatformPhase phase) {
-        this.phase = phase;
-    }
-
-    public PlatformPhase phase() {
-        return phase;
-    }
+    LOCKDOWN,
+    SCREEN_SHARE_REQUIRED,
+    WEBCAM_REQUIRED,
+    AI_FACE_MONITORING,
+    EVIDENCE_SNAPSHOTS,
+    LIVE_PROCTORING;
 
     /** Capabilities that must all be enabled together with this one. */
     public Set<ProctoringCapability> requires() {

@@ -1,6 +1,7 @@
 package com.examplatform.proctoring.application;
 
 import com.examplatform.proctoring.domain.FlagCode;
+import com.examplatform.proctoring.domain.RiskScorer;
 import com.examplatform.proctoring.persistence.RiskFlagDao;
 import com.examplatform.shared.events.EventEnvelope;
 import com.examplatform.shared.events.proctoring.FlagRaised;
@@ -16,7 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * {@code proctoring-review-indexer} (ARCHITECTURE §2.5): stores server-sourced flags from other modules (DEVICE_CHANGE,
  * LATE_SYNC_REJECTED, ACCOUNT_DEACTIVATED; those arrive without a {@code flagId}) and recomputes the attempt's risk and
- * review case for every flag.
+ * review case for every flag, then updates the live tiles (LIV-2).
  */
 @Service
 public class FlagIndexer {
@@ -30,9 +31,11 @@ public class FlagIndexer {
     private final UuidV7 ids;
     private final JsonMapper json;
     private final Clock clock;
+    private final LiveService live;
 
     FlagIndexer(ProcessedEventGuard guard, RiskFlagDao flags, RiskService risk, UuidV7 ids, JsonMapper json,
-                Clock clock) {
+                Clock clock, LiveService live) {
+        this.live = live;
         this.guard = guard;
         this.flags = flags;
         this.risk = risk;
@@ -59,6 +62,7 @@ public class FlagIndexer {
                     code.severity().name(), code.weight(), flag.source(), null, null, flag.clientTime(),
                     flag.serverTime(), flag.durationMs(), flag.count(), json.writeValueAsString(flag.details())));
         }
-        risk.recompute(flag.attemptId(), flag.examId(), clock.instant());
+        RiskScorer.Assessment assessment = risk.recompute(flag.attemptId(), flag.examId(), clock.instant());
+        live.riskChanged(flag.examId(), flag.attemptId(), assessment.band().name(), flag.code(), flag.serverTime());
     }
 }

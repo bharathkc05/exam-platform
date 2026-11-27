@@ -11,6 +11,7 @@ import com.examplatform.delivery.domain.exam.ExamRuleViolation;
 import com.examplatform.delivery.domain.exam.ExamSettings;
 import com.examplatform.delivery.domain.exam.ExamStatus;
 import com.examplatform.delivery.domain.exam.ExamWindow;
+import com.examplatform.delivery.domain.exam.LiveCoveragePolicy;
 import com.examplatform.delivery.domain.exam.ProctoringCapability;
 import com.examplatform.delivery.domain.exam.ProctoringPreset;
 import com.examplatform.delivery.persistence.AttemptSnapshotDao;
@@ -163,7 +164,7 @@ public class ExamService {
     public ExamViews.ExamView publish(CurrentUser actor, UUID examId, RequestOrigin origin) {
         Exam exam = requireOwned(examId, actor);
         Instant now = clock.instant();
-        List<String> problems = exam.settings().violations(config.phase());
+        List<String> problems = exam.settings().violations(config.enabledCapabilities());
         if (!problems.isEmpty()) {
             throw invalid("Exam configuration is invalid", problems);
         }
@@ -295,6 +296,7 @@ public class ExamService {
                 rows.add(new ExamRosterDao.ProctorAssignment(assignment.proctorId(), candidate));
             }
         }
+        requireLiveCoverage(exam, rows, knownCandidates.size());
         roster.replaceProctorAssignments(examId, rows);
         events.audit(actor, DeliveryEvents.PROCTORS_ASSIGNED, exam, origin, Map.of("proctors", proctorIds.size()));
         return proctors(examId);
@@ -331,6 +333,23 @@ public class ExamService {
         return exam;
     }
 
+    /**
+     * PRD LIV-2: on a live-proctored exam nobody is assigned more than the hard cap (whole-exam rows cover everyone).
+     * Checked whenever assignments change; candidates materialize at publish, so the examiner splits them afterwards.
+     */
+    private static void requireLiveCoverage(Exam exam, List<ExamRosterDao.ProctorAssignment> rows, int candidateCount) {
+        if (!exam.capabilities().has(ProctoringCapability.LIVE_PROCTORING)) {
+            return;
+        }
+        Map<UUID, Integer> over = LiveCoveragePolicy.overHardCap(rows.stream()
+                .map(r -> new LiveCoveragePolicy.Assignment(r.proctorId(), r.candidateId())).toList(), candidateCount);
+        if (!over.isEmpty()) {
+            throw ApiException.badRequest(ErrorCodes.VALIDATION_FAILED, "A proctor can watch at most "
+                    + LiveCoveragePolicy.HARD_CAP + " candidates live; " + over.size()
+                    + " proctor(s) would watch more. Split the candidates between proctors.");
+        }
+    }
+
     /** Owners, or ADMIN (PRD §2: accommodations and proctor assignment). */
     Exam requireAccess(UUID examId, CurrentUser actor) {
         if (actor.role() == Role.ADMIN) {
@@ -353,7 +372,7 @@ public class ExamService {
                 orDefault(in.snapshotLeadMinutes(), ExamSettings.DEFAULT_SNAPSHOT_LEAD),
                 orDefault(in.maxPauseMinutes(), ExamSettings.DEFAULT_MAX_PAUSE),
                 orDefault(in.evidenceRetentionDays(), ExamSettings.DEFAULT_RETENTION_DAYS));
-        List<String> problems = settings.violations(config.phase());
+        List<String> problems = settings.violations(config.enabledCapabilities());
         if (!problems.isEmpty()) {
             throw invalid("Exam configuration is invalid", problems);
         }

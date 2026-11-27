@@ -114,6 +114,10 @@ app:
     min-browser-major: ${APP_MIN_BROWSER_MAJOR:140}
     # Shown in the DPDP notice (PRD §5.6 step 7).
     grievance-contact: ${APP_GRIEVANCE_CONTACT:the platform Grievance Officer via the help desk}
+  livekit:
+    public-url: ${LIVEKIT_PUBLIC_URL:wss://live.exam.localhost}
+    api-key: ${LIVEKIT_API_KEY:}
+    api-secret: ${LIVEKIT_API_SECRET:}
   bootstrap:
     # Optional first ADMIN (created only while no ADMIN exists). Secrets come from the environment.
     admin-email: ${APP_BOOTSTRAP_ADMIN_EMAIL:}

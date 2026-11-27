@@ -6,9 +6,16 @@ import com.examplatform.delivery.application.AttemptTimekeeper;
 import com.examplatform.delivery.application.SnapshotService;
 import com.examplatform.shared.security.Role;
 import com.examplatform.support.ApiClient;
+import java.io.ByteArrayOutputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +34,7 @@ abstract class AttemptItSupport extends DeliveryItSupport {
     @Autowired SnapshotService snapshots;
     @Autowired AttemptTimekeeper timekeeper;
     @Autowired StringRedisTemplate redis;
+    private final HttpClient http = HttpClient.newHttpClient();
 
     record Candidate(UUID userId, ApiClient.Session session, String sid) {
     }
@@ -110,6 +118,49 @@ abstract class AttemptItSupport extends DeliveryItSupport {
         UUID attempt = ready(exam, candidate);
         api.postJson("/api/attempts/" + attempt + "/start", Map.of(), candidate.session()).andExpect(status().isOk());
         return attempt;
+    }
+
+    /**
+     * READY and started on a webcam-proctored exam: DPDP consent, a direct baseline upload, the check, then start
+     * (PRD §5.6 steps 7-8).
+     */
+    UUID startedWithConsent(OpenExam exam, Candidate candidate) throws Exception {
+        UUID attempt = attemptOf(exam.examId(), candidate.userId());
+        String base = "/api/attempts/" + attempt;
+        JsonNode consent = read(api.get(base + "/system-check/config", candidate.session())).get("consent");
+        api.postJson(base + "/consent", Map.of("version", consent.get("version").asString(), "decision", "ACCEPTED"),
+                candidate.session()).andExpect(status().isOk());
+        JsonNode upload = read(api.post(base + "/baseline/presign", candidate.session()).andExpect(status().isOk()));
+        if (upload(upload.get("url").asString(), json.convertValue(upload.get("fields"), Map.class)) != 204) {
+            throw new IllegalStateException("baseline upload failed");
+        }
+        Map<String, Object> check = goodCheck();
+        check.put("baselineKey", upload.get("key").asString());
+        api.postJson(base + "/system-check", check, candidate.session()).andExpect(status().isOk());
+        api.postJson(base + "/start", Map.of(), candidate.session()).andExpect(status().isOk());
+        return attempt;
+    }
+
+    /** A browser-style POST-policy upload of a small JPEG straight to MinIO (AD-13). */
+    int upload(String url, Map<?, ?> fields) throws Exception {
+        String boundary = "----it" + UUID.randomUUID();
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        for (Map.Entry<?, ?> field : fields.entrySet()) {
+            body.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + field.getKey()
+                    + "\"\r\n\r\n" + field.getValue() + "\r\n").getBytes(StandardCharsets.UTF_8));
+        }
+        byte[] jpeg = new byte[2_000];
+        Arrays.fill(jpeg, (byte) 0x5A);
+        jpeg[0] = (byte) 0xFF;
+        jpeg[1] = (byte) 0xD8;
+        body.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"b.jpg\"\r\n"
+                + "Content-Type: image/jpeg\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        body.writeBytes(jpeg);
+        body.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())).build();
+        return http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
     }
 
     JsonNode state(UUID attempt, Candidate candidate) throws Exception {

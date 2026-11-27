@@ -36,6 +36,9 @@ public abstract class InfrastructureContainers {
     protected static final String OWNER_PASSWORD = "owner-it-password";
     private static final String APP_PASSWORD = "app-it-password";
     private static final String JWT_PEM = TestJwtKeys.newPem();
+    /** Throwaway LiveKit key pair: tests sign webhooks and inspect join tokens with it. */
+    protected static final String LIVEKIT_KEY = "it-live-key";
+    protected static final String LIVEKIT_SECRET = "it-live-secret-0123456789abcdef0123456789abcdef";
 
     protected static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(DockerImageName.parse("postgres:16"))
             .withDatabaseName("exam")
@@ -82,6 +85,9 @@ public abstract class InfrastructureContainers {
         registry.add("app.storage.access-key", MINIO::getUserName);
         registry.add("app.storage.secret-key", MINIO::getPassword);
         registry.add("app.jwt.signing-key-pem", () -> JWT_PEM);
+        registry.add("app.livekit.api-key", () -> LIVEKIT_KEY);
+        registry.add("app.livekit.api-secret", () -> LIVEKIT_SECRET);
+        registry.add("app.livekit.public-url", () -> "wss://live.test");
         // Scheduled delivery jobs are driven explicitly by the tests that need them.
         registry.add("app.jobs.enabled", () -> "false");
     }

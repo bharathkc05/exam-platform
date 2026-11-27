@@ -31,6 +31,7 @@ Each decision below refines the mandate. They are binding.
 | AD-18 | Spring Modulith is used for **structure verification, documentation and `@ApplicationModuleTest`**. Its event-publication registry is **not** used for integration events: there is exactly one outbox, owned by `shared.outbox`. | Two outbox mechanisms would split delivery guarantees and confuse ops. |
 | AD-19 | The **MinIO Java SDK is the only object-storage client** (presigned POST policies, presigned GET, HEAD, prefix delete); AWS SDK v2 is not used. MinIO stopped publishing community images and archived its repository (2025), so `minio` and `mc` are **built from pinned source tags** (`deploy/minio/Dockerfile`: `RELEASE.2025-10-15T17-29-55Z` / `RELEASE.2025-08-13T08-35-41Z`). The same image serves compose and the Testcontainers suite. | One S3 client instead of two; reproducible dev/test infrastructure without depending on unpublished upstream images. Revisit (S3-compatible replacement) before production. |
 | AD-20 | POOL slots are filled by **bipartite matching** (Kuhn augmenting paths) over each pool's candidates in seeded-shuffle order, keyed by question **lineage**, with FIXED lineages excluded. The same check decides pool sufficiency at save and freeze. A paper gives at most 500 questions per attempt. | Greedy sampling can fail on overlapping pools even when a repeat-free assignment exists (PRD SNP-1, F2). Matching is exact, deterministic for a seed, and still random-looking. |
+| AD-21 | **Proctoring capabilities are enabled by an allow-list** (`app.platform.enabled-capabilities`, default LOCKDOWN, SCREEN_SHARE_REQUIRED, WEBCAM_REQUIRED, LIVE_PROCTORING) instead of a single platform phase. The agreed delivery path ships live proctoring (P4) before AI proctoring (P2), which a phase ordering cannot express; exams asking for a capability that is not enabled are rejected with `"X is not enabled on this platform"`. The flag catalog keeps its own phase tag (`app.platform.phase`) for client-reportable codes. |
 
 ---
 
@@ -273,7 +274,7 @@ Each module also gets an `@ApplicationModuleTest` slice that boots only that mod
 | delivery → assessment | `GradingFacade.createOverride(examId, paperItemId, OverrideDto)` | Regrade (PRD:GRD-6) |
 | proctoring → delivery | `AttemptQueryFacade.context(attemptId)` → `AttemptContext` | Ownership, state, examId, capabilities, baseline key |
 | proctoring → delivery | `AttemptCommandFacade.pause/resume/extend/terminate(...)` | Proctor commands (AD-8) |
-| proctoring → delivery | `ExamQueryFacade.isOwner(examId, userId)`, `isAssignedProctor(examId, proctorId, candidateId)`, `examsAccessibleTo(userId)`, `title(examId)` | Review authorization and queue scope (M8; `proctoringConfig` arrives with live proctoring) |
+| proctoring → delivery | `ExamQueryFacade.isOwner(examId, userId)`, `isAssignedProctor(examId, proctorId, candidateId)`, `examsAccessibleTo(userId)`, `title(examId)`; `liveExams(userId, admin)`, `liveExam(examId)`, `roster(examId)`, `proctorCoverage(examId)` | Review authorization and queue scope (M8); live grid, room access and unattended detection (live proctoring 1) |
 | delivery → assessment | `GradingFacade.releasedKeys(examId, keyRequests)` | RES-2 correct answers for a **released** FULL_REVIEW result only; stable option IDs are mapped to the candidate's opaque IDs by delivery (CLAUDE.md invariant 2 exception, added M8) |
 | proctoring → identity | `IdentityFacade.summaries(userIds)` | Review/live tiles |
 | identity → delivery (SPI) | `shared.attempts.RunningAttempts.forUser(userId)`, implemented by delivery | PRD AUTH-7: defer session revocation while an attempt runs (added M6). An SPI in `shared` keeps identity free of a dependency on delivery |
@@ -1771,7 +1772,7 @@ Partition maintenance (`PartitionMaintenanceJob`, leader, daily 02:10 IST):
 | `run:{runId}` | Hash | execution | status, verdict, stdout/stderr (truncated 64 KB), time, memory | 15 min | Run results (never in PG) |
 | `judge0:leases:run` / `judge0:leases:submit` | ZSET | shared.coordination | member leaseId, score expiryMillis | leases expire 120 s; Lua acquire removes expired then checks `ZCARD < permits` | Global Judge0 concurrency cap |
 | `risk:{attemptId}` | Hash | proctoring | score, band, lastFlagCode, lastFlagAt | attempt hard close + 1 d | Live tiles |
-| `live:exam:{examId}` | Hash | proctoring | attemptId → tile JSON (state, band, media, connection) | exam hard close + 1 d | Live grid initial load |
+| `live:exam:{examId}` | Hash | proctoring | SFU identity (`c:{attemptId}`, `s:{userId}`) → presence JSON `{connected, camera, screen, changedAt}`; state and risk are read from PostgreSQL | effective close (hard close + max extra time) + 1 d, set on write | Live grid initial load, unattended detection (LIV-8) |
 | `user:tva:{userId}` | String | identity | tokensValidAfter epoch millis (compared with `iat_ms`) | 1 h (falls back to PG) | Fast access-token revocation check |
 | `shedlock:examplatform:{name}` | String | shared.coordination | lock holder | job-specific lockAtMostFor | Leader jobs (relay, schedulers) |
 | `idem:{userId}:{key}` | String | shared.web | in-progress marker | 60 s | Concurrent duplicate request guard (result stored in PG) |
@@ -1891,9 +1892,10 @@ Effective Judge0 concurrency = `min(Σ consumer threads, semaphore permits)`, wh
 | POST `/api/attempts/{id}/evidence/presign` | STUDENT | `{kinds}` → URLs (rate-limited) |
 | POST `/api/attempts/{id}/telemetry` | STUDENT | `{batchId, flags[]}` → 202; idempotent per (batchId, seq) |
 | POST `/api/attempts/{id}/raise-hand` | STUDENT | `{message}` |
-| POST `/api/attempts/{id}/livekit-token` | STUDENT | Publish-only grant for own identity (P4) |
-| GET `/api/proctor/exams/{examId}/live` | PROCTOR | Initial grid state |
-| POST `/api/proctor/exams/{examId}/livekit-token` | PROCTOR | Subscribe-only grant |
+| POST `/api/attempts/{id}/livekit-token` | STUDENT | Own running attempt of a LIVE_PROCTORING exam: `{url, token, room, identity, expiresAt}`, publish-only (camera, screen_share), no subscribe; 409 when not running, 503 when LiveKit is not configured |
+| GET `/api/proctor/exams` | PROCTOR, ADMIN | Live-proctored exams in SCHEDULED/OPEN (assigned ones for a proctor) (added in live proctoring 1) |
+| GET `/api/proctor/exams/{examId}/live` | PROCTOR (assigned), ADMIN | Initial grid: tiles (candidate, name, external ID, attempt, state, band, score, last flag, SFU presence, covering proctors) and staff presence |
+| POST `/api/proctor/exams/{examId}/livekit-token` | PROCTOR (assigned), ADMIN | Hidden, subscribe-only grant; audited as LIVE_MONITORING_STARTED |
 | POST `/api/proctor/attempts/{id}/warn` · `/message` · `/capture` · `/notes` | PROCTOR | Warn raises PROCTOR_WARNING |
 | GET `/api/review/cases?examId=&status=&band=&code=&assignee=` | PROCTOR, EXAMINER, ADMIN | Queue (sorted per PRD:REV-2) |
 | GET `/api/review/cases/{id}` | same | Timeline, flags, evidence refs, replay links |
@@ -1902,7 +1904,7 @@ Effective Judge0 concurrency = `min(Σ consumer threads, semaphore permits)`, wh
 | POST `/api/review/cases/{id}/claim` · `/release` · `/resolve` · `/reopen` | per PRD:REV-5 | `resolve {outcome, note}` |
 | POST `/api/review/flags/{flagId}/dismiss` | reviewers | `{reason}` |
 | GET `/api/evidence/{id}/url` | reviewers | 5-min presigned GET; audited |
-| POST `/internal/livekit/webhook` | LiveKit (signature) | participant_joined/left, track_published/unpublished |
+| POST `/internal/livekit/webhook` | LiveKit (signature) | participant_joined/left, track_published/unpublished. No cookie auth and exempt from CSRF (`/internal/**`); the HS256 JWT in `Authorization` (issuer = API key, `sha256` = body hash) is verified first, anything else gets 401 |
 
 **execution**
 
@@ -2132,7 +2134,7 @@ services:
     networks: [backend]
 
   livekit:
-    image: livekit/livekit-server:latest
+    image: livekit/livekit-server:v1.13.10
     command: ["--config", "/etc/livekit.yaml"]
     volumes: [./deploy/livekit/livekit.yaml:/etc/livekit.yaml:ro]
     # livekit.yaml: port 7880; rtc.tcp_port 7881; rtc.port_range_start 50000; rtc.port_range_end 50100 (dev);
@@ -2257,7 +2259,7 @@ Compose profiles:
 - `--profile observability` adds metrics.
 
 Implementation notes (M4):
-- Capabilities of a later phase than `app.platform.phase` (default `P1`) are rejected when an exam is configured, so an exam never promises AI or live proctoring before it exists. Raise the property when P2/P4 ship.
+- Capabilities of a later phase than `app.platform.phase` (default `P1`) are rejected when an exam is configured, so an exam never promises AI or live proctoring before it exists. Superseded by the capability allow-list (AD-21) in live proctoring 1.
 - The delivery jobs (snapshot job, exam clock) can be disabled with `app.jobs.enabled=false`; integration tests drive them explicitly.
 - At publish, delivery creates one `NOT_STARTED` attempt per candidate (creation is not a state transition). Each snapshot-job pass also re-materializes cohort eligibility, so students added to a cohort later get an attempt and a snapshot (PRD EXM-6, F22).
 
@@ -2315,6 +2317,14 @@ Implementation notes (M1, see the repository `docker-compose.yml`):
 - Kafka has an extra `HOST://localhost:9094` listener for a locally run app. Because `backend` is an internal network (no published ports), `docker-compose.override.yml` (auto-loaded in dev only) publishes the data-store ports on `127.0.0.1` through a separate `devhost` network. Production passes explicit `-f` files and never loads it.
 - Judge0, LiveKit and the observability stack are added to compose in the milestones that use them (P3, P4, M9), each with its config files.
 - The JVM runs in UTC (`TimeZone` pinned in `main`, `-Duser.timezone=UTC` in the image, tests and `bootRun`), so the JDBC session zone is always UTC.
+
+Implementation notes (live proctoring 1):
+- **Rooms and identities.** One SFU room per exam (`exam-{examId}`). Candidates join as `c:{attemptId}`, so nothing personal reaches LiveKit; staff join hidden as `s:{userId}`. Candidate grants publish camera and screen only and cannot subscribe or send data; staff grants subscribe only. Tokens live 10 minutes (`app.livekit.token-ttl`): clients fetch a new one for every (re)connect and LiveKit refreshes it while connected, so access ends shortly after the attempt.
+- **Media.** The browser publishes clones of the System Check streams with simulcast: camera high ≤480p/15 fps, low 160p/5 fps; screen high ≤1080p/5 fps, low ≤720p/1 fps. No audio. The grid subscribes to low layers of the proctor's own candidates only; the focus view switches that candidate to high. Nothing is recorded (LIV-7).
+- **Presence.** LiveKit webhooks update `live:exam:{examId}`; stale (older) events are ignored per participant. Tile deltas (`{type: tile|staff, ...}`, null = unchanged, IDs only, no names) go to `/topic/exams/{examId}/live` through `WsFanout` after commit, from the webhook, `proctoring-live` (attempt state) and `proctoring-review-indexer` (band and last flag).
+- **LIV-2 cap.** On a LIVE_PROCTORING exam each assignment change is checked: nobody may cover more than 50 candidates (a whole-exam row covers everyone). Candidates materialize at publish, so publish does not check it; the Proctors tab shows coverage and can split candidates round-robin. The UI warns above 30.
+- **LIV-6.** Candidate and proctor clients rely on LiveKit's resume for short outages and otherwise reconnect with backoff (1, 2, 4, 8, 15, 30 s) and a fresh token. Streaming never blocks, pauses or ends the exam; HEARTBEAT_LOST and the media-ended flags already cover genuine losses.
+- **Deployment.** `--profile live` runs `livekit/livekit-server:v1.13.10` with its config passed in `LIVEKIT_CONFIG` (keys from `.env`), Caddy proxies `live.exam.localhost`, and media uses TCP 7881 / UDP 50000-50100. For a locally run app, `docker-compose.override.yml` publishes signaling on `127.0.0.1:7880` and the webhook targets `host.docker.internal:8080`.
 
 Production deltas:
 - Judge0 runs on a dedicated VM (privileged workers never share a host with data stores).

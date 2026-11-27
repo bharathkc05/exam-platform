@@ -46,4 +46,30 @@ class ExamQueryFacadeService implements ExamQueryFacade {
     public Optional<String> title(UUID examId) {
         return exams.findById(examId).map(Exam::title);
     }
+
+    @Override
+    public List<LiveExam> liveExams(UUID userId, boolean admin) {
+        return roster.liveExams(admin ? null : userId, null).stream().map(ExamQueryFacadeService::live).toList();
+    }
+
+    @Override
+    public Optional<LiveExam> liveExam(UUID examId) {
+        return roster.liveExams(null, examId).stream().findFirst().map(ExamQueryFacadeService::live);
+    }
+
+    @Override
+    public List<RosterEntry> roster(UUID examId) {
+        return roster.candidates(examId).stream()
+                .map(c -> new RosterEntry(c.userId(), c.attemptId(), c.attemptStatus())).toList();
+    }
+
+    @Override
+    public List<ProctorCoverage> proctorCoverage(UUID examId) {
+        return roster.proctorAssignments(examId).stream()
+                .map(a -> new ProctorCoverage(a.proctorId(), a.candidateId())).toList();
+    }
+
+    private static LiveExam live(ExamRosterDao.LiveExamRow row) {
+        return new LiveExam(row.id(), row.title(), row.status(), row.entryOpensAt(), row.effectiveCloseAt());
+    }
 }

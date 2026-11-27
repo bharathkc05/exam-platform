@@ -48,15 +48,16 @@ public final class CapabilitySet {
     }
 
     /**
-     * Dependency rules of PRD EXM-2 and phase availability.
+     * Dependency rules of PRD EXM-2 and the deployment's enabled capabilities (AD-20).
      *
+     * @param enabled the capabilities this deployment offers
      * @return human-readable violations, empty when valid
      */
-    public List<String> violations(PlatformPhase currentPhase) {
+    public List<String> violations(Set<ProctoringCapability> enabled) {
         List<String> problems = new ArrayList<>();
         for (ProctoringCapability capability : values) {
-            if (capability.phase().compareTo(currentPhase) > 0) {
-                problems.add(capability + " is available from phase " + capability.phase());
+            if (!enabled.contains(capability)) {
+                problems.add(capability + " is not enabled on this platform");
             }
             for (ProctoringCapability required : capability.requires()) {
                 if (!values.contains(required)) {

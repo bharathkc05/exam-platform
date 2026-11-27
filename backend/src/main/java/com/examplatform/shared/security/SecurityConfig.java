@@ -34,6 +34,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @EnableMethodSecurity
 public class SecurityConfig {
 
+    /** Signature-authenticated server-to-server callbacks, exempt from CSRF (approved with live proctoring). */
+    static final String INTERNAL_CALLBACKS = "/internal/**";
+
     /** Infrastructure paths reachable without authentication; modules contribute theirs as {@link PublicPaths} beans. */
     private static final String[] PUBLIC_PATHS = {
             "/actuator/health", "/actuator/health/**", "/actuator/info", "/actuator/prometheus", "/error"
@@ -61,7 +64,10 @@ public class SecurityConfig {
                 .httpBasic(b -> b.disable())
                 .logout(l -> l.disable())
                 .requestCache(r -> r.disable())
-                .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfRepository))
+                .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfRepository)
+                        // Server-to-server callbacks (LiveKit webhook) carry no cookies; each verifies its own
+                        // signature, and the proxy blocks /internal/* from public clients (ARCHITECTURE §6.5).
+                        .ignoringRequestMatchers(INTERNAL_CALLBACKS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(publicPaths).permitAll()
                         .anyRequest().authenticated())

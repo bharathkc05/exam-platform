@@ -37,3 +37,9 @@ files.exam.localhost {
 	tls internal
 	reverse_proxy minio:9000
 }
+
+# LiveKit signaling (PRD LIV-1/2, profile "live"); media flows over TCP 7881 / UDP directly to the SFU.
+live.exam.localhost {
+	tls internal
+	reverse_proxy livekit:7880
+}

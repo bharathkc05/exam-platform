@@ -46,7 +46,7 @@ class ExamTest {
     void settingsRanges() {
         ExamSettings bad = new ExamSettings(" ", null, null, window(), ProctoringPreset.NONE.capabilities(), true, 300,
                 null, null, false, 5, 0, 10);
-        assertThat(bad.violations(PlatformPhase.P1)).hasSize(7);
+        assertThat(bad.violations(java.util.EnumSet.allOf(ProctoringCapability.class))).hasSize(7);
     }
 
     @Test

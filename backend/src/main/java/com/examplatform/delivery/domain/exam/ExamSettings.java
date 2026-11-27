@@ -3,6 +3,7 @@ package com.examplatform.delivery.domain.exam;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /** Editable configuration of an exam (PRD EXM-1, EXM-2, SPT-1, RES-1/2, GRD-3, PRV-2, LIV-4). */
@@ -33,7 +34,7 @@ public record ExamSettings(
     }
 
     /** @return human-readable violations, empty when the configuration is valid */
-    public List<String> violations(PlatformPhase phase) {
+    public List<String> violations(Set<ProctoringCapability> enabledCapabilities) {
         List<String> problems = new ArrayList<>();
         if (title == null || title.isEmpty() || title.length() > 200) {
             problems.add("title must be 1-200 characters");
@@ -64,7 +65,7 @@ public record ExamSettings(
         if (evidenceRetentionDays < 30 || evidenceRetentionDays > 180) {
             problems.add("evidenceRetentionDays must be within 30..180");
         }
-        problems.addAll(capabilities.violations(phase));
+        problems.addAll(capabilities.violations(enabledCapabilities));
         return problems;
     }
 }

@@ -24,7 +24,7 @@ class ExamLifecycleIT extends DeliveryItSupport {
     @Autowired ExamLifecycleService lifecycle;
 
     @Test
-    @DisplayName("EXM-1/EXM-2: invalid configuration, later-phase capabilities and unknown cohorts are rejected")
+    @DisplayName("EXM-1/EXM-2: invalid configuration, capabilities the platform does not offer and unknown cohorts are rejected")
     void configurationValidation() throws Exception {
         Actor examiner = user(Role.EXAMINER);
         UUID paper = paper(examiner, 3, 2);
@@ -35,7 +35,7 @@ class ExamLifecycleIT extends DeliveryItSupport {
         api.postJson("/api/exams", aiPreset, examiner.session())
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[*].message").value(org.hamcrest.Matchers.hasItem(
-                        "AI_FACE_MONITORING is available from phase P2")));
+                        "AI_FACE_MONITORING is not enabled on this platform")));
 
         Map<String, Object> badWindow = examBody(paper, List.of(), List.of());
         badWindow.put("hardCloseAt", t0.plus(Duration.ofMinutes(10)).toString());

@@ -24,6 +24,9 @@ x-app-env: &app-env
   APP_PUBLIC_ORIGIN: https://exam.localhost
   APP_FILES_ORIGIN: https://files.exam.localhost
   APP_LIVE_ORIGIN: wss://live.exam.localhost
+  LIVEKIT_PUBLIC_URL: wss://live.exam.localhost
+  LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+  LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
   APP_BOOTSTRAP_ADMIN_EMAIL: ${APP_BOOTSTRAP_ADMIN_EMAIL:-}
   APP_BOOTSTRAP_ADMIN_PASSWORD: ${APP_BOOTSTRAP_ADMIN_PASSWORD:-}
   TZ: UTC
@@ -56,6 +59,33 @@ services:
       kafka: { condition: service_healthy }
       minio-init: { condition: service_completed_successfully }
     networks: [backend, egress]
+
+  # PRD LIV-1/2 (profile "live"): SFU for candidate webcam + screen. Keys and the webhook signing key come from
+  # .env through LIVEKIT_CONFIG, so no secret is written to a file. Media: TCP 7881 and UDP 50000-50100 (dev range;
+  # production uses a host with a public IP and TURN/TLS, ARCHITECTURE §6.5).
+  livekit:
+    image: livekit/livekit-server:v1.13.10
+    profiles: ["live"]
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        log_level: info
+        rtc:
+          tcp_port: 7881
+          port_range_start: 50000
+          port_range_end: 50100
+          use_external_ip: false
+          node_ip: ${LIVEKIT_NODE_IP:-127.0.0.1}
+        keys:
+          ${LIVEKIT_API_KEY:-unset}: ${LIVEKIT_API_SECRET:-unset}
+        webhook:
+          api_key: ${LIVEKIT_API_KEY:-unset}
+          urls:
+            - ${LIVEKIT_WEBHOOK_URL:-http://app:8080/internal/livekit/webhook}
+        room:
+          empty_timeout: 300
+    ports: ["7881:7881", "50000-50100:50000-50100/udp"]
+    networks: [public, backend]
 
   postgres:
     image: postgres:16

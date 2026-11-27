@@ -17,5 +17,10 @@ services:
     ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
     networks: [backend, devhost]
 
+  livekit:
+    # Signaling for a locally run app/frontend (ws://localhost:7880); the webhook then targets the host app.
+    ports: ["127.0.0.1:7880:7880"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+
 networks:
   devhost: {}

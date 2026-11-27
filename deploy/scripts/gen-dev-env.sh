@@ -41,6 +41,12 @@ S3_ACCESS_KEY=exam-app
 # First ADMIN, created on startup only while no ADMIN exists (log in, then change it via a reset link).
 APP_BOOTSTRAP_ADMIN_EMAIL=admin@exam.localhost
 APP_BOOTSTRAP_ADMIN_PASSWORD=$(secret)
+# LiveKit (profile "live"): the app signs join tokens with this key pair and verifies webhooks with it.
+LIVEKIT_API_KEY=exam-$(openssl rand -hex 4)
+LIVEKIT_API_SECRET=$(openssl rand -hex 32)
+LIVEKIT_PUBLIC_URL=ws://localhost:7880
+APP_LIVE_ORIGIN=ws://localhost:7880
+LIVEKIT_WEBHOOK_URL=http://host.docker.internal:8080/internal/livekit/webhook
 JWT_SIGNING_KEY_PEM="$private_key
 $public_key"
 EOF

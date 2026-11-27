@@ -4,15 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.io.ByteArrayOutputStream;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -23,8 +16,6 @@ import tools.jackson.databind.JsonNode;
 
 /** PRD §5.6, SYS-1, PRV-1, F13, F26 and P1 acceptance criteria 6-7. */
 class SystemCheckIT extends AttemptItSupport {
-
-    private final HttpClient http = HttpClient.newHttpClient();
 
     @Test
     @DisplayName("§5.6: the config lists the steps the exam's capabilities require, with thresholds and the check window")
@@ -191,26 +182,5 @@ class SystemCheckIT extends AttemptItSupport {
 
         api.postJson("/api/attempts/" + attempt + "/system-check", goodCheck(), exam.candidate().session())
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CHECK_WINDOW_CLOSED"));
-    }
-
-    private int upload(String url, Map<?, ?> fields) throws Exception {
-        String boundary = "----it" + UUID.randomUUID();
-        ByteArrayOutputStream body = new ByteArrayOutputStream();
-        for (Map.Entry<?, ?> field : fields.entrySet()) {
-            body.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"" + field.getKey()
-                    + "\"\r\n\r\n" + field.getValue() + "\r\n").getBytes(StandardCharsets.UTF_8));
-        }
-        byte[] jpeg = new byte[2_000];
-        Arrays.fill(jpeg, (byte) 0x5A);
-        jpeg[0] = (byte) 0xFF;
-        jpeg[1] = (byte) 0xD8;
-        body.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"b.jpg\"\r\n"
-                + "Content-Type: image/jpeg\r\n\r\n").getBytes(StandardCharsets.UTF_8));
-        body.writeBytes(jpeg);
-        body.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
-        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
-                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-                .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())).build();
-        return http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
     }
 }

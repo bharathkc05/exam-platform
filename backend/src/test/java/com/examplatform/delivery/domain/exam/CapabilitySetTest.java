@@ -8,11 +8,15 @@ import static com.examplatform.delivery.domain.exam.ProctoringCapability.SCREEN_
 import static com.examplatform.delivery.domain.exam.ProctoringCapability.WEBCAM_REQUIRED;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class CapabilitySetTest {
+
+    private static final Set<ProctoringCapability> ALL = EnumSet.allOf(ProctoringCapability.class);
 
     @Test
     @DisplayName("EXM-2: presets are the documented capability sets")
@@ -29,24 +33,24 @@ class CapabilitySetTest {
     @Test
     @DisplayName("EXM-2: dependency violations are reported (AI needs webcam, live needs both, evidence needs one)")
     void dependencies() {
-        assertThat(CapabilitySet.of(List.of(AI_FACE_MONITORING)).violations(PlatformPhase.P4))
+        assertThat(CapabilitySet.of(List.of(AI_FACE_MONITORING)).violations(ALL))
                 .containsExactly("AI_FACE_MONITORING requires WEBCAM_REQUIRED");
-        assertThat(CapabilitySet.of(List.of(LIVE_PROCTORING, WEBCAM_REQUIRED)).violations(PlatformPhase.P4))
+        assertThat(CapabilitySet.of(List.of(LIVE_PROCTORING, WEBCAM_REQUIRED)).violations(ALL))
                 .containsExactly("LIVE_PROCTORING requires SCREEN_SHARE_REQUIRED");
-        assertThat(CapabilitySet.of(List.of(EVIDENCE_SNAPSHOTS)).violations(PlatformPhase.P4))
+        assertThat(CapabilitySet.of(List.of(EVIDENCE_SNAPSHOTS)).violations(ALL))
                 .singleElement().satisfies(v -> assertThat(v).startsWith("EVIDENCE_SNAPSHOTS requires one of"));
-        assertThat(CapabilitySet.of(List.of(EVIDENCE_SNAPSHOTS, SCREEN_SHARE_REQUIRED)).violations(PlatformPhase.P4))
+        assertThat(CapabilitySet.of(List.of(EVIDENCE_SNAPSHOTS, SCREEN_SHARE_REQUIRED)).violations(ALL))
                 .isEmpty();
-        assertThat(ProctoringPreset.HYBRID.capabilities().violations(PlatformPhase.P4)).isEmpty();
+        assertThat(ProctoringPreset.HYBRID.capabilities().violations(ALL)).isEmpty();
     }
 
     @Test
-    @DisplayName("PRD §4: capabilities of later phases are rejected in P1")
-    void phaseGating() {
-        assertThat(ProctoringPreset.AI_ONLY.capabilities().violations(PlatformPhase.P1))
-                .contains("AI_FACE_MONITORING is available from phase P2", "EVIDENCE_SNAPSHOTS is available from phase P2");
-        assertThat(CapabilitySet.of(List.of(LOCKDOWN, SCREEN_SHARE_REQUIRED, WEBCAM_REQUIRED))
-                .violations(PlatformPhase.P1)).isEmpty();
+    @DisplayName("EXM-2, AD-20: capabilities the deployment does not offer are rejected; live proctoring is offered by default")
+    void enabledCapabilities() {
+        Set<ProctoringCapability> offered = EnumSet.of(LOCKDOWN, SCREEN_SHARE_REQUIRED, WEBCAM_REQUIRED, LIVE_PROCTORING);
+        assertThat(ProctoringPreset.AI_ONLY.capabilities().violations(offered))
+                .contains("AI_FACE_MONITORING is not enabled on this platform", "EVIDENCE_SNAPSHOTS is not enabled on this platform");
+        assertThat(ProctoringPreset.HUMAN_LIVE.capabilities().violations(offered)).isEmpty();
     }
 
     @Test
