@@ -1835,6 +1835,7 @@ Effective Judge0 concurrency = `min(Σ consumer threads, semaphore permits)`, wh
 | GET `/api/admin/users?cursor=&limit=&role=&status=&q=` · GET `/api/admin/users/{id}` | ADMIN | Cursor-paginated list and detail (added M2) |
 | POST `/api/admin/users/{id}/action-links` | ADMIN | `{purpose: INVITE | PASSWORD_RESET}` → `{url, expiresAt}`; in-app link generation (PRD USR-2), token in the URL fragment (added M2) |
 | GET `/api/admin/cohorts` · GET `/api/admin/cohorts/{id}` | ADMIN | List with member counts; detail with members (added M2) |
+| GET `/api/directory/cohorts` · GET `/api/directory/users?role=STUDENT\|PROCTOR&q&cursor&limit` | EXAMINER, ADMIN | Pickers for exam targeting and proctor assignment: `{id, fullName, externalId, role}` of ACTIVE/INVITED users only; `q` matches name or external ID, never email (added with the exam management UI) |
 
 **assessment**
 
@@ -1857,7 +1858,7 @@ Effective Judge0 concurrency = `min(Σ consumer threads, semaphore permits)`, wh
 | Method & path | Roles | Notes |
 |---|---|---|
 | POST `/api/exams` · PUT `/api/exams/{id}` | EXAMINER | DRAFT only |
-| GET `/api/exams` · GET `/api/exams/{id}` · GET `/api/exams/{id}/candidates` · GET `/api/exams/{id}/proctors` | EXAMINER (owners), ADMIN for detail/candidates/proctors | Owned exams, detail, materialized candidates with accommodations and attempt state, assignments (added M4) |
+| GET `/api/exams` · GET `/api/exams/{id}` · GET `/api/exams/{id}/candidates` · GET `/api/exams/{id}/proctors` | EXAMINER (owners), ADMIN for detail/candidates/proctors | Owned exams, detail, materialized candidates with accommodations and attempt state, assignments with `proctorName` (added M4) |
 | PUT `/api/exams/{id}/owners` | EXAMINER (owner) | `{coOwnerIds}`: co-owners share "own exams" rights; the creator always stays an owner (added M4) |
 | POST `/api/exams/{id}/publish` · `/unpublish` · `/cancel` · `/archive` | EXAMINER | Publish freezes paper, materializes candidates |
 | PUT `/api/exams/{id}/candidates/{userId}/accommodation` | EXAMINER, ADMIN | Mid-attempt: extra-time increases only |
@@ -2295,7 +2296,7 @@ Implementation notes (M7):
 - **When grading runs.** It is triggered by `delivery-grading` (lifecycle event) and by a 5 s sweep on every node. An attempt auto-submitted at its deadline is graded only after `deadline + 5 s` (the save grace). Each attempt is claimed with `FOR UPDATE SKIP LOCKED`. Grading goes SUBMITTED/AUTO_SUBMITTED/TERMINATED → GRADING → GRADED in one transaction, with item scores, a `score_history` row (INITIAL_GRADING) and the GRADING_STARTED and GRADED events.
 - **Regrade.** A regrade creates the override and then re-scores every GRADED attempt whose snapshot contains that paper item and question version (GRADED → GRADING → GRADED, history with reason and actor). Attempts not yet graded pick the override up automatically. A GRADED event with a reason is pushed to the candidate as RESULT_UPDATED (GRD-6). An accepted late answer re-scores the same way (reason LATE_ANSWER_ACCEPTED).
 - **Release.** MANUAL releases via `POST /release`. The exam clock releases AT_HARD_CLOSE exams once CLOSED, and AFTER_REVIEW exams once no attempt has `review_hold` (holds are maintained from the review lifecycle in M8). It archives exams 365 days after release.
-- **Candidate results.** `GET /api/me/results/{attemptId}` returns RELEASED, UNDER_REVIEW (withheld, or not yet graded) or INVALIDATED (no score). FULL_REVIEW shows the questions as delivered, the candidate's answers, marks and explanations, but **no correct answers**: CLAUDE.md invariant 2 conflicts with PRD RES-2 here, and this is pending the product owner's decision.
+- **Candidate results.** `GET /api/me/results/{attemptId}` returns RELEASED, UNDER_REVIEW (withheld, or not yet graded) or INVALIDATED (no score). FULL_REVIEW shows the questions as delivered, the candidate's answers, marks and explanations, and, once released, the correct answers mapped to the candidate's opaque option IDs via `GradingFacade.releasedKeys` (RES-2, CLAUDE.md invariant 2 exception).
 - **Dashboard.** It reports counts by state, absentees (derived), withheld/invalidated counts, score statistics with a 10-bucket histogram, and per (paper item, question version) difficulty p and discrimination D (upper − lower 27 % by total). The flag summary and review progress join with the M8 review queue.
 - **CSV.** RFC 4180 quoting with a formula-injection guard. Invalidated attempts are excluded unless `includeInvalidated=true`. Withheld and absent attempts are marked. Each export is audited.
 

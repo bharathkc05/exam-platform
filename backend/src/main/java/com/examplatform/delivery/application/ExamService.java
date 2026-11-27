@@ -316,8 +316,10 @@ public class ExamService {
                 list.add(row.candidateId());
             }
         }
+        Map<UUID, String> names = byProctor.isEmpty() ? Map.of() : identity.summaries(byProctor.keySet()).stream()
+                .collect(Collectors.toMap(UserSummary::id, UserSummary::fullName));
         return byProctor.entrySet().stream()
-                .map(e -> new ExamViews.ProctorAssignmentView(e.getKey(), e.getValue())).toList();
+                .map(e -> new ExamViews.ProctorAssignmentView(e.getKey(), e.getValue(), names.get(e.getKey()))).toList();
     }
 
     /** Owners only; 404 for everyone else so exam IDs cannot be probed. */

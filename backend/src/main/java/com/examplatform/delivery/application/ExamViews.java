@@ -49,9 +49,10 @@ public final class ExamViews {
     public record SnapshotFailure(UUID attemptId, UUID candidateId, String reason, int failures, Instant lastFailedAt) {
     }
 
-    public record ProctorAssignmentView(UUID proctorId, List<UUID> candidateIds) {
+    /** @param proctorName display name in responses (added for the examiner UI); ignored in requests */
+    public record ProctorAssignmentView(UUID proctorId, List<UUID> candidateIds, String proctorName) {
         public ProctorAssignmentView {
-            candidateIds = List.copyOf(candidateIds);
+            candidateIds = candidateIds == null ? List.of() : List.copyOf(candidateIds);
         }
     }
 }
