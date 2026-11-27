@@ -183,4 +183,29 @@ class SystemCheckIT extends AttemptItSupport {
         api.postJson("/api/attempts/" + attempt + "/system-check", goodCheck(), exam.candidate().session())
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CHECK_WINDOW_CLOSED"));
     }
+
+    @Test
+    @DisplayName("F22 / SNP-3: a candidate passing the check before the snapshot window gets only their own snapshot; the exam job is untouched")
+    void onDemandSnapshotIsPerAttempt() throws Exception {
+        Actor examiner = user(com.examplatform.shared.security.Role.EXAMINER);
+        java.util.List<UUID> members = java.util.List.of(student(0, false), student(0, false), student(0, false));
+        UUID exam = createExam(examiner, examBody(paper(examiner, 6, 3), java.util.List.of(cohort(members)), java.util.List.of()));
+        api.post("/api/exams/" + exam + "/publish", examiner.session()).andExpect(status().isOk());
+        Instant opens = clock.instant().plus(Duration.ofMinutes(30));
+        jdbc.sql("UPDATE delivery.exams SET entry_opens_at = :o, entry_closes_at = :c, hard_close_at = :h WHERE id = :id")
+                .param("o", java.sql.Timestamp.from(opens)).param("c", java.sql.Timestamp.from(opens.plus(Duration.ofMinutes(30))))
+                .param("h", java.sql.Timestamp.from(opens.plus(Duration.ofHours(2)))).param("id", exam).update();
+
+        Candidate early = session(members.get(0), "sid-early");
+        UUID attempt = attemptOf(exam, early.userId());
+        api.postJson("/api/attempts/" + attempt + "/system-check", goodCheck(), early.session())
+                .andExpect(status().isOk()).andExpect(jsonPath("$.passed").value(true));
+
+        assertThat(jdbc.sql("SELECT count(*) FROM delivery.paper_snapshots WHERE attempt_id = :a").param("a", attempt)
+                .query(Long.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT count(*) FROM delivery.paper_snapshots WHERE exam_id = :e").param("e", exam)
+                .query(Long.class).single()).as("other candidates wait for the job at T0 - lead").isEqualTo(1);
+        assertThat(jdbc.sql("SELECT snapshot_job_status FROM delivery.exams WHERE id = :e").param("e", exam)
+                .query(String.class).single()).isEqualTo("NOT_STARTED");
+    }
 }

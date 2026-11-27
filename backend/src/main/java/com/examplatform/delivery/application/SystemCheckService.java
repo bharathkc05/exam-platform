@@ -368,7 +368,7 @@ public class SystemCheckService {
         try {
             if (store.snapshot(attemptId).isEmpty()) {
                 UUID examId = commands.owned(attemptId, user).examId();
-                snapshots.generateFor(examId, clock.instant());
+                snapshots.generateForAttempt(examId, attemptId, user.userId(), clock.instant());
             }
         } catch (RuntimeException e) {
             log.warn("On-demand snapshot for attempt {} failed; the job retries", attemptId, e);
