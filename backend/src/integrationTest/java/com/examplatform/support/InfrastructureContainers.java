@@ -32,7 +32,8 @@ public abstract class InfrastructureContainers {
     protected static final String REPORTS_BUCKET = "reports";
 
     private static final Path REPO_ROOT = Path.of(System.getProperty("repo.root", ".."));
-    private static final String OWNER_PASSWORD = "owner-it-password";
+    /** The schema owner (Flyway role); tests use it only to simulate tampering the app role cannot do (AUD-2). */
+    protected static final String OWNER_PASSWORD = "owner-it-password";
     private static final String APP_PASSWORD = "app-it-password";
     private static final String JWT_PEM = TestJwtKeys.newPem();
 
