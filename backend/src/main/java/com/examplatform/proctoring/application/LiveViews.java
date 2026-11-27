@@ -75,6 +75,39 @@ public final class LiveViews {
     public record StaffDelta(UUID userId, boolean online) implements Delta {
     }
 
+    // ---- live proctoring 2: messages, hands, alerts, evidence (PRD LIV-3..5, LIV-7) -----------------------
+
+    /** A warning or message to the candidate, or a raised hand from them. */
+    public record Message(UUID id, UUID attemptId, String kind, String direction, String body, Instant at,
+                          Instant ackedAt) {
+    }
+
+    /** Pushed on {@code /user/queue/attempt-events}: WARNED (must be acknowledged) or MESSAGE. */
+    public record CandidatePush(String type, UUID attemptId, UUID messageId, String body, Instant at) {
+    }
+
+    /** Pushed on {@code /topic/exams/{examId}/hands}: RAISED or CLEARED. */
+    public record HandPush(String type, UUID messageId, UUID attemptId, String body, Instant at) {
+    }
+
+    /** Pushed on {@code /topic/exams/{examId}/alerts}: FLAG (severity MEDIUM or above) or AUTO_RESUMED. */
+    public record AlertPush(String type, UUID attemptId, String code, String severity, Instant at) {
+    }
+
+    public record CaptureUpload(String feed, String url, String key, java.util.Map<String, String> fields,
+                                Instant expiresAt) {
+        public CaptureUpload {
+            fields = java.util.Map.copyOf(fields);
+        }
+    }
+
+    /** @param feed {@code webcam} or {@code screen} for manual captures, otherwise the evidence kind in lower case */
+    public record Evidence(UUID id, UUID attemptId, String kind, String feed, int sizeBytes, Instant uploadedAt) {
+    }
+
+    public record EvidenceUrl(UUID id, String url, Instant expiresAt) {
+    }
+
     /** The parts of a LiveKit webhook we use (protobuf JSON: enum names, int64 as strings). */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record WebhookEvent(String event, Room room, Participant participant, Track track, String createdAt) {

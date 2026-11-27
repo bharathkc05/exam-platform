@@ -18,6 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class AttemptWatcher {
 
     static final String GROUP = "proctoring-live";
+    /** Delivery's reason on a RESUMED event raised by the maxPauseMinutes job (LIV-4). */
+    static final String AUTO_RESUME = "AUTO_RESUME";
 
     private final ProcessedEventGuard guard;
     private final RiskService risk;
@@ -43,6 +45,9 @@ public class AttemptWatcher {
             return;
         }
         live.attemptStateChanged(event.examId(), event.attemptId(), stateAfter(event.kind()));
+        if (event.kind() == AttemptLifecycleEvent.Kind.RESUMED && AUTO_RESUME.equals(event.reason())) {
+            live.autoResumed(event.examId(), event.attemptId(), event.at());
+        }
         if (!event.kind().endsAttempt()) {
             return;
         }

@@ -1,6 +1,7 @@
 package com.examplatform.delivery;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -12,6 +13,7 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -30,7 +32,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.JsonNode;
 
-/** PRD LIV-1, LIV-2, LIV-8 and EXM-2 / AD-20 (live proctoring offered by default). */
+/** PRD LIV-1..LIV-5, LIV-7, LIV-8, EVD-1, EVD-3 and EXM-2 / AD-21 (live proctoring offered by default). */
 class LiveProctoringIT extends AttemptItSupport {
 
     private static final List<String> LIVE = List.of("LOCKDOWN", "WEBCAM_REQUIRED", "SCREEN_SHARE_REQUIRED", "LIVE_PROCTORING");
@@ -254,5 +256,137 @@ class LiveProctoringIT extends AttemptItSupport {
         api.putJson("/api/exams/" + exam + "/proctors",
                 Map.of("assignments", List.of(Map.of("proctorId", proctor.id(), "candidateIds", many.subList(0, 50)))),
                 examiner.session()).andExpect(status().isOk());
+    }
+
+    private String act(UUID attempt, String action) {
+        return "/api/proctor/attempts/" + attempt + "/" + action;
+    }
+
+    @Test
+    @DisplayName("LIV-3: a warning reaches the candidate until acknowledged, raises PROCTOR_WARNING and is audited; others get 404")
+    void warn() throws Exception {
+        Actor proctor = user(Role.PROCTOR);
+        Actor stranger = user(Role.PROCTOR);
+        OpenExam exam = liveExam(1, Map.of(proctor, List.of()));
+        Candidate c = exam.candidate();
+        UUID attempt = attemptOf(exam.examId(), c.userId());
+
+        api.postJson(act(attempt, "warn"), Map.of("text", "Eyes on screen"), proctor.session())
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ATTEMPT_NOT_IN_PROGRESS"));
+        startedWithConsent(exam, c);
+        api.postJson(act(attempt, "warn"), Map.of("text", "Eyes on screen"), stranger.session()).andExpect(status().isNotFound());
+        api.postJson(act(attempt, "warn"), Map.of("text", " "), proctor.session()).andExpect(status().isBadRequest());
+        JsonNode warning = read(api.postJson(act(attempt, "warn"), Map.of("text", "Eyes on screen, please"), proctor.session())
+                .andExpect(status().isOk()));
+        String id = warning.get("id").asString();
+        assertThat(warning.get("kind").asString()).isEqualTo("WARN");
+
+        assertThat(count("SELECT count(*) FROM proctoring.risk_flags WHERE attempt_id = :id AND code = 'PROCTOR_WARNING'", attempt))
+                .isEqualTo(1);
+        JsonNode pending = read(api.get("/api/attempts/" + attempt + "/messages", c.session()).andExpect(status().isOk()));
+        assertThat(pending).hasSize(1);
+        assertThat(pending.get(0).get("body").asString()).isEqualTo("Eyes on screen, please");
+
+        Candidate other = session(student(0, false), "sid-x");
+        api.post("/api/attempts/" + attempt + "/messages/" + id + "/ack", other.session()).andExpect(status().isNotFound());
+        api.post("/api/attempts/" + attempt + "/messages/" + id + "/ack", c.session()).andExpect(status().isOk());
+        api.post("/api/attempts/" + attempt + "/messages/" + id + "/ack", c.session()).andExpect(status().isOk());
+        assertThat(read(api.get("/api/attempts/" + attempt + "/messages", c.session()))).isEmpty();
+        assertThat(outboxCount("audit.trail.immutable", UUID.fromString(id), "payload -> 'payload' ->> 'action'", "PROCTOR_WARNED")).isEqualTo(1);
+        assertThat(outboxCount("audit.trail.immutable", UUID.fromString(id), "payload -> 'payload' ->> 'action'", "WARNING_ACKNOWLEDGED"))
+                .as("acknowledged once").isEqualTo(1);
+        assertThat(jdbc.sql("SELECT count(*) FROM infra.outbox_events WHERE topic = 'audit.trail.immutable' AND payload::text LIKE :text")
+                .param("text", "%Eyes on screen%").query(Long.class).single()).as("message text stays out of the audit trail").isZero();
+        await().atMost(Duration.ofSeconds(30)).until(() -> jdbc.sql(
+                "SELECT count(*) FROM infra.processed_events WHERE consumer_group = 'proctoring-alerts'").query(Long.class).single() > 0);
+    }
+
+    @Test
+    @DisplayName("LIV-5: a candidate raises one hand at a time; assigned proctors see it, and a reply closes it")
+    void raiseHand() throws Exception {
+        Actor mine = user(Role.PROCTOR);
+        Actor other = user(Role.PROCTOR);
+        OpenExam exam = liveExam(2, Map.of(mine, List.of(0), other, List.of(1)));
+        Candidate c = exam.candidates().get(0);
+        UUID attempt = startedWithConsent(exam, c);
+        String hands = "/api/proctor/exams/" + exam.examId() + "/hands";
+
+        api.postJson("/api/attempts/" + attempt + "/raise-hand", Map.of("text", "x".repeat(201)), c.session())
+                .andExpect(status().isBadRequest());
+        api.postJson("/api/attempts/" + attempt + "/raise-hand", Map.of("text", "My camera froze"), c.session())
+                .andExpect(status().isCreated());
+        api.postJson("/api/attempts/" + attempt + "/raise-hand", Map.of("text", "Again"), c.session())
+                .andExpect(status().isConflict());
+
+        assertThat(read(api.get(hands, mine.session()))).hasSize(1);
+        assertThat(read(api.get(hands, other.session()))).as("not their candidate").isEmpty();
+        api.postJson(act(attempt, "message"), Map.of("text", "Rejoin the camera from the banner"), mine.session())
+                .andExpect(status().isOk());
+        assertThat(read(api.get(hands, mine.session()))).isEmpty();
+        assertThat(count("SELECT count(*) FROM proctoring.risk_flags WHERE attempt_id = :id", attempt))
+                .as("messages do not flag").isZero();
+
+        JsonNode hand = read(api.postJson("/api/attempts/" + attempt + "/raise-hand", Map.of("text", "Thanks"), c.session())
+                .andExpect(status().isCreated()));
+        api.post("/api/proctor/hands/" + hand.get("id").asString() + "/dismiss", other.session()).andExpect(status().isNotFound());
+        api.post("/api/proctor/hands/" + hand.get("id").asString() + "/dismiss", mine.session()).andExpect(status().isNoContent());
+        assertThat(read(api.get(hands, mine.session()))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("LIV-3: a proctor note lands on the review case of the attempt, opening one if needed")
+    void note() throws Exception {
+        Actor proctor = user(Role.PROCTOR);
+        OpenExam exam = liveExam(1, Map.of(proctor, List.of()));
+        UUID attempt = startedWithConsent(exam, exam.candidate());
+        api.postJson(act(attempt, "notes"), Map.of("text", "Looked away often in section 1"), proctor.session())
+                .andExpect(status().isNoContent());
+        assertThat(jdbc.sql("""
+                        SELECT n.kind FROM proctoring.review_notes n JOIN proctoring.review_cases c ON c.id = n.case_id
+                         WHERE c.attempt_id = :id
+                        """).param("id", attempt).query(String.class).list()).containsExactly("PROCTOR_NOTE");
+    }
+
+    @Test
+    @DisplayName("LIV-7 / EVD-1 / EVD-3: Capture now uploads frames straight to storage, registers them as evidence, and every view is audited")
+    void captureNow() throws Exception {
+        Actor proctor = user(Role.PROCTOR);
+        OpenExam exam = liveExam(1, Map.of(proctor, List.of()));
+        UUID attempt = startedWithConsent(exam, exam.candidate());
+
+        api.postJson(act(attempt, "capture"), Map.of("feeds", List.of("audio")), proctor.session()).andExpect(status().isBadRequest());
+        JsonNode uploads = read(api.postJson(act(attempt, "capture"), Map.of("feeds", List.of("webcam", "screen")), proctor.session())
+                .andExpect(status().isOk()));
+        assertThat(uploads).hasSize(2);
+        List<String> keys = new ArrayList<>();
+        for (JsonNode u : uploads) {
+            String key = u.get("key").asString();
+            assertThat(key).startsWith("evidence/" + exam.examId() + "/" + attempt + "/capture-");
+            keys.add(key);
+        }
+        api.postJson(act(attempt, "evidence"), Map.of("keys", keys), proctor.session())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("did not arrive")));
+        for (JsonNode u : uploads) {
+            assertThat(upload(u.get("url").asString(), json.convertValue(u.get("fields"), Map.class))).isEqualTo(204);
+        }
+        api.postJson(act(attempt, "evidence"), Map.of("keys", List.of("evidence/" + exam.examId() + "/" + UUID.randomUUID()
+                + "/capture-x-webcam.jpg")), proctor.session()).andExpect(status().isBadRequest());
+        JsonNode registered = read(api.postJson(act(attempt, "evidence"), Map.of("keys", keys), proctor.session())
+                .andExpect(status().isCreated()));
+        assertThat(registered.valueStream().map(e -> e.get("feed").asString()).toList()).containsExactlyInAnyOrder("webcam", "screen");
+        api.postJson(act(attempt, "evidence"), Map.of("keys", keys), proctor.session()).andExpect(status().isCreated());
+        assertThat(count("SELECT count(*) FROM proctoring.evidence_objects WHERE attempt_id = :id AND kind = 'MANUAL_CAPTURE'", attempt))
+                .as("a retried confirmation registers nothing twice").isEqualTo(2);
+
+        JsonNode list = read(api.get("/api/review/attempts/" + attempt + "/evidence", exam.examiner().session()).andExpect(status().isOk()));
+        assertThat(list).hasSize(2);
+        String evidenceId = list.get(0).get("id").asString();
+        api.get("/api/evidence/" + evidenceId + "/url", user(Role.PROCTOR).session()).andExpect(status().isNotFound());
+        JsonNode url = read(api.get("/api/evidence/" + evidenceId + "/url", exam.examiner().session()).andExpect(status().isOk()));
+        assertThat(url.get("url").asString()).contains("X-Amz-Expires=300");
+        assertThat(outboxCount("audit.trail.immutable", UUID.fromString(evidenceId), "payload -> 'payload' ->> 'action'",
+                "EVIDENCE_VIEWED")).isEqualTo(1);
+        api.get("/api/review/attempts/" + attempt + "/evidence", exam.candidate().session()).andExpect(status().isForbidden());
     }
 }

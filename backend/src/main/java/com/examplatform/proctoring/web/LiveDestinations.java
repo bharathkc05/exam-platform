@@ -12,13 +12,13 @@ import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.stereotype.Component;
 
 /**
- * {@code /topic/exams/{examId}/live} (ARCHITECTURE §6.3): ADMIN and proctors assigned to the live exam may subscribe;
+ * {@code /topic/exams/{examId}/live|alerts|hands} (ARCHITECTURE §6.3): ADMIN and proctors assigned to the live exam may subscribe;
  * nobody sends. Depends on the delivery facade only: the STOMP interceptor is built before {@code WsFanout}.
  */
 @Component
 class LiveDestinations implements StompDestinationAuthorizer {
 
-    private static final Pattern LIVE = Pattern.compile("^/topic/exams/([0-9a-fA-F-]{36})/live$");
+    private static final Pattern LIVE = Pattern.compile("^/topic/exams/([0-9a-fA-F-]{36})/(live|alerts|hands)$");
 
     private final ExamQueryFacade exams;
 

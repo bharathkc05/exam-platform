@@ -32,6 +32,7 @@ Each decision below refines the mandate. They are binding.
 | AD-19 | The **MinIO Java SDK is the only object-storage client** (presigned POST policies, presigned GET, HEAD, prefix delete); AWS SDK v2 is not used. MinIO stopped publishing community images and archived its repository (2025), so `minio` and `mc` are **built from pinned source tags** (`deploy/minio/Dockerfile`: `RELEASE.2025-10-15T17-29-55Z` / `RELEASE.2025-08-13T08-35-41Z`). The same image serves compose and the Testcontainers suite. | One S3 client instead of two; reproducible dev/test infrastructure without depending on unpublished upstream images. Revisit (S3-compatible replacement) before production. |
 | AD-20 | POOL slots are filled by **bipartite matching** (Kuhn augmenting paths) over each pool's candidates in seeded-shuffle order, keyed by question **lineage**, with FIXED lineages excluded. The same check decides pool sufficiency at save and freeze. A paper gives at most 500 questions per attempt. | Greedy sampling can fail on overlapping pools even when a repeat-free assignment exists (PRD SNP-1, F2). Matching is exact, deterministic for a seed, and still random-looking. |
 | AD-21 | **Proctoring capabilities are enabled by an allow-list** (`app.platform.enabled-capabilities`, default LOCKDOWN, SCREEN_SHARE_REQUIRED, WEBCAM_REQUIRED, LIVE_PROCTORING) instead of a single platform phase. The agreed delivery path ships live proctoring (P4) before AI proctoring (P2), which a phase ordering cannot express; exams asking for a capability that is not enabled are rejected with `"X is not enabled on this platform"`. The flag catalog keeps its own phase tag (`app.platform.phase`) for client-reportable codes. |
+| AD-22 | **"Capture now" is taken from the proctor's live view** (approved with live proctoring 2). The proctor's browser grabs the current webcam and screen frames it already receives (high simulcast layer), uploads them with presigned POST policies straight to MinIO (`evidence/{examId}/{attemptId}/capture-{id}-{webcam|screen}.jpg`, JPEG ≤ 500 KB, 60 s), then registers the keys; the server HEADs each object before inserting `MANUAL_CAPTURE` evidence. Instant, independent of the candidate's browser (which cannot interfere), and evidence still never transits the app server (EVD-1). Resolution is capped by the live layer (~480p webcam, ≤1080p screen). |
 
 ---
 
@@ -1891,12 +1892,16 @@ Effective Judge0 concurrency = `min(Σ consumer threads, semaphore permits)`, wh
 |---|---|---|
 | POST `/api/attempts/{id}/evidence/presign` | STUDENT | `{kinds}` → URLs (rate-limited) |
 | POST `/api/attempts/{id}/telemetry` | STUDENT | `{batchId, flags[]}` → 202; idempotent per (batchId, seq) |
-| POST `/api/attempts/{id}/raise-hand` | STUDENT | `{message}` |
+| POST `/api/attempts/{id}/raise-hand` | STUDENT | `{text}` (≤ 200) on a running LIVE_PROCTORING attempt; one open hand per attempt (409 `currentState: RAISED`) |
+| GET `/api/attempts/{id}/messages` · POST `/api/attempts/{id}/messages/{messageId}/ack` | STUDENT (owner) | Unacknowledged warnings/messages (shown again after a reload); acknowledging a warning is audited (added in live proctoring 2) |
 | POST `/api/attempts/{id}/livekit-token` | STUDENT | Own running attempt of a LIVE_PROCTORING exam: `{url, token, room, identity, expiresAt}`, publish-only (camera, screen_share), no subscribe; 409 when not running, 503 when LiveKit is not configured |
 | GET `/api/proctor/exams` | PROCTOR, ADMIN | Live-proctored exams in SCHEDULED/OPEN (assigned ones for a proctor) (added in live proctoring 1) |
 | GET `/api/proctor/exams/{examId}/live` | PROCTOR (assigned), ADMIN | Initial grid: tiles (candidate, name, external ID, attempt, state, band, score, last flag, SFU presence, covering proctors) and staff presence |
 | POST `/api/proctor/exams/{examId}/livekit-token` | PROCTOR (assigned), ADMIN | Hidden, subscribe-only grant; audited as LIVE_MONITORING_STARTED |
-| POST `/api/proctor/attempts/{id}/warn` · `/message` · `/capture` · `/notes` | PROCTOR | Warn raises PROCTOR_WARNING |
+| POST `/api/proctor/attempts/{id}/warn` · `/message` · `/notes` | PROCTOR (assigned to the candidate), ADMIN | `{text}`. Warn (≤ 500) must be acknowledged and raises PROCTOR_WARNING; Message (≤ 500) does not flag and closes an open raised hand; Notes go to the review case (opened if needed). `Idempotency-Key` honoured |
+| POST `/api/proctor/attempts/{id}/capture` · POST `/api/proctor/attempts/{id}/evidence` | PROCTOR (assigned), ADMIN | AD-22: `{feeds: [webcam, screen]}` → presigned POST policies (rate limit `presign`); then `{keys}` → registered MANUAL_CAPTURE evidence (idempotent per key) |
+| GET `/api/proctor/exams/{examId}/hands` · POST `/api/proctor/hands/{messageId}/dismiss` | PROCTOR (assigned), ADMIN | Open raised hands of the caller's candidates; dismiss closes one (audited) |
+| GET `/api/review/attempts/{attemptId}/evidence` | PROCTOR (assigned), EXAMINER (owner), ADMIN | Evidence list of the attempt (added in live proctoring 2) |
 | GET `/api/review/cases?examId=&status=&band=&code=&assignee=` | PROCTOR, EXAMINER, ADMIN | Queue (sorted per PRD:REV-2) |
 | GET `/api/review/cases/{id}` | same | Timeline, flags, evidence refs, replay links |
 | POST `/api/review/cases/{id}/notes` · POST `/api/review/attempts/{attemptId}/case` | reviewers · EXAMINER (owner), ADMIN | Notes; REV-1 manual case (added M8) |
@@ -1934,12 +1939,12 @@ The endpoint is `wss://{host}/ws` (native WebSocket, no SockJS). Application pre
 |---|---|---|---|
 | SEND | `/app/attempts/{id}/heartbeat` | STUDENT (owner) | `{clientInstanceId, seq, clientTime, fullscreen, visible, isExtended, media:{camera, screen}, tracker:{framesProcessed, fps}}` |
 | SUBSCRIBE | `/user/queue/heartbeat-ack` | STUDENT | `{clientInstanceId, seq, sessionValid, serverTime, state, deadline, sectionDeadline, currentSection}` (echo fields added M5: user queues reach every tab) |
-| SUBSCRIBE | `/user/queue/attempt-events` | STUDENT | `{type: PAUSED\|RESUMED\|TIME_UPDATED\|WARNED\|MESSAGE\|TERMINATED\|AUTO_SUBMITTED\|SESSION_REVOKED, …}` |
+| SUBSCRIBE | `/user/queue/attempt-events` | STUDENT | `{type: PAUSED\|RESUMED\|TIME_UPDATED\|WARNED\|MESSAGE\|TERMINATED\|AUTO_SUBMITTED\|SESSION_REVOKED, …}`; WARNED and MESSAGE carry `{messageId, body, at}` |
 | SUBSCRIBE | `/user/queue/code-results` | STUDENT | `{runId\|submissionId, status, verdict, …}` |
 | SUBSCRIBE | `/topic/exams/{examId}/live` | PROCTOR (assigned), ADMIN | Tile deltas |
-| SUBSCRIBE | `/topic/exams/{examId}/alerts` | same | `{attemptId, code, severity, evidenceIds, at}` |
-| SUBSCRIBE | `/topic/exams/{examId}/hands` | same | Raise-hand requests |
-| SUBSCRIBE | `/user/queue/proctor-notices` | PROCTOR | Auto-resume notices, escalations |
+| SUBSCRIBE | `/topic/exams/{examId}/alerts` | same | `{type: FLAG\|AUTO_RESUMED, attemptId, code, severity, at}`: FLAG for severity MEDIUM and above (`proctoring-alerts`), AUTO_RESUMED when a pause ran out (LIV-4) |
+| SUBSCRIBE | `/topic/exams/{examId}/hands` | same | `{type: RAISED\|CLEARED, messageId, attemptId, body, at}` |
+| SUBSCRIBE | `/user/queue/proctor-notices` | PROCTOR | Escalations (reserved). Auto-resume notices use the exam alerts topic since live proctoring 2 |
 
 Authorization:
 - `StompAuthInterceptor` authenticates `CONNECT` from the handshake cookie.
@@ -2324,7 +2329,14 @@ Implementation notes (live proctoring 1):
 - **Presence.** LiveKit webhooks update `live:exam:{examId}`; stale (older) events are ignored per participant. Tile deltas (`{type: tile|staff, ...}`, null = unchanged, IDs only, no names) go to `/topic/exams/{examId}/live` through `WsFanout` after commit, from the webhook, `proctoring-live` (attempt state) and `proctoring-review-indexer` (band and last flag).
 - **LIV-2 cap.** On a LIVE_PROCTORING exam each assignment change is checked: nobody may cover more than 50 candidates (a whole-exam row covers everyone). Candidates materialize at publish, so publish does not check it; the Proctors tab shows coverage and can split candidates round-robin. The UI warns above 30.
 - **LIV-6.** Candidate and proctor clients rely on LiveKit's resume for short outages and otherwise reconnect with backoff (1, 2, 4, 8, 15, 30 s) and a fresh token. Streaming never blocks, pauses or ends the exam; HEARTBEAT_LOST and the media-ended flags already cover genuine losses.
-- **Deployment.** `--profile live` runs `livekit/livekit-server:v1.13.10` with its config passed in `LIVEKIT_CONFIG` (keys from `.env`), Caddy proxies `live.exam.localhost`, and media uses TCP 7881 / UDP 50000-50100. For a locally run app, `docker-compose.override.yml` publishes signaling on `127.0.0.1:7880` and the webhook targets `host.docker.internal:8080`.
+- **Deployment (LP1).** `--profile live` runs `livekit/livekit-server:v1.13.10` with its config passed in `LIVEKIT_CONFIG` (keys from `.env`), Caddy proxies `live.exam.localhost`, and media uses TCP 7881 / UDP 50000-50100. For a locally run app, `docker-compose.override.yml` publishes signaling on `127.0.0.1:7880` and the webhook targets `host.docker.internal:8080`.
+
+Implementation notes (live proctoring 2):
+- **Commands.** Pause, resume, extend and terminate stay in delivery (`ProctorCommandService`); warn, message, notes, raised hands and evidence live in proctoring (`ProctorActionService`), all REST with `Idempotency-Key` (AD-8) and audited. Message text is stored in `proctoring.proctor_messages` (V11) and pushed to the candidate, but never written to audit details or logs.
+- **Warnings.** A warning inserts a server-sourced PROCTOR_WARNING flag (weight 0) and a `FlagRaised` through the outbox, so the review indexer, live tiles and alerts treat it like any flag. The candidate sees a modal without a close button until it is acknowledged; unacknowledged warnings are fetched again after a reload.
+- **Raised hands.** One open hand per attempt (unique partial index). A proctor's Message to that attempt closes the hand; Dismiss closes it without a reply. Assigned proctors see their candidates' hands on the grid and in the focus view.
+- **Alerts.** `proctoring-alerts` consumes `proctoring.telemetry.flagged` and pushes FLAG alerts for severity MEDIUM and above; `proctoring-live` pushes AUTO_RESUMED when delivery resumes a pause with reason `AUTO_RESUME` (LIV-4). Alerts never act on the attempt (invariant 6).
+- **Evidence.** `proctoring.evidence_objects` (V11) holds MANUAL_CAPTURE rows (AD-22). Reviewers list them per attempt and open each through a 5-minute presigned GET (`/api/evidence/{id}/url`, audited as EVIDENCE_VIEWED). `purge_after` is set by the retention purge in the privacy milestone.
 
 Production deltas:
 - Judge0 runs on a dedicated VM (privileged workers never share a host with data stores).

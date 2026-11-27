@@ -202,6 +202,11 @@ public class LiveService {
         deltas.push(examId, LiveViews.TileDelta.state(attemptId, state));
     }
 
+    /** PRD LIV-4: the proctors are alerted when a pause ran out and the attempt resumed by itself. */
+    void autoResumed(UUID examId, UUID attemptId, Instant at) {
+        deltas.toTopic(LiveDeltas.alerts(examId), new LiveViews.AlertPush("AUTO_RESUMED", attemptId, null, null, at));
+    }
+
     /** {@code proctoring-review-indexer}: risk band and latest flag on the tiles. */
     void riskChanged(UUID examId, UUID attemptId, String band, String flagCode, Instant flagAt) {
         deltas.push(examId, LiveViews.TileDelta.risk(attemptId, band, flagCode, flagAt));
