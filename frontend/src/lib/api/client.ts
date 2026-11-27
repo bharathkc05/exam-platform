@@ -59,6 +59,18 @@ async function ensureCsrfCookie(): Promise<void> {
 }
 
 let refreshing: Promise<boolean> | null = null;
+const refreshListeners = new Set<() => void>();
+
+/**
+ * Runs after every successful session refresh. The STOMP connection subscribes so it reconnects with the new access
+ * token: a WebSocket session keeps the token from its handshake, and the server rejects frames once that expires.
+ */
+export function onSessionRefreshed(listener: () => void): () => void {
+  refreshListeners.add(listener);
+  return () => {
+    refreshListeners.delete(listener);
+  };
+}
 
 /** One refresh at a time; concurrent 401s wait for the same rotation (refresh tokens are single-use). */
 async function refreshSession(): Promise<boolean> {
@@ -69,6 +81,9 @@ async function refreshSession(): Promise<boolean> {
       credentials: 'same-origin',
       headers: { [CSRF_HEADER]: readCookie(CSRF_COOKIE) ?? '' },
     });
+    if (response.ok) {
+      refreshListeners.forEach((listener) => listener());
+    }
     return response.ok;
   })();
   try {
@@ -132,6 +147,24 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
       clearTimeout(timer);
     }
   }
+}
+
+/** Access tokens live 15 minutes (ARCHITECTURE §6.2); a running exam renews well before that. */
+export const SESSION_REFRESH_MS = 10 * 60_000;
+
+/**
+ * PRD ATT-4 / AUTH-2: while an attempt runs, refresh now and then every {@link SESSION_REFRESH_MS}, so the heartbeat
+ * socket never carries an expired token (which would silence heartbeats long enough for a false HEARTBEAT_LOST).
+ *
+ * @returns stops the timer
+ */
+export function keepSessionFresh(): () => void {
+  const renew = () => {
+    void refreshSession().catch(() => false);
+  };
+  renew();
+  const timer = setInterval(renew, SESSION_REFRESH_MS);
+  return () => clearInterval(timer);
 }
 
 /** Sends a request; on an expired access token it refreshes once and retries. */

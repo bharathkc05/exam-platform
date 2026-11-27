@@ -1,4 +1,5 @@
 import { Client, type IMessage, type StompSubscription } from '@stomp/stompjs';
+import { onSessionRefreshed } from '@/lib/api/client';
 
 /**
  * One STOMP connection per page over native WebSocket at `/ws` (ARCHITECTURE §6.3). The handshake carries the
@@ -33,6 +34,18 @@ function attach(destination: string): void {
   });
   active.set(destination, subscription);
 }
+
+/**
+ * Re-handshakes with the current cookies; subscriptions are restored in onConnect. Runs after every session refresh,
+ * because the server checks the access token captured at the handshake on each frame.
+ */
+export function reconnect(): void {
+  if (client?.active) {
+    client.forceDisconnect();
+  }
+}
+
+onSessionRefreshed(reconnect);
 
 export function connect(): Client {
   if (client) {

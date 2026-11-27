@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { ApiError } from '@/lib/api/client';
+import { ApiError, keepSessionFresh } from '@/lib/api/client';
 import { isEnded, type AnswerPayload, type AttemptEventPush, type HeartbeatAck, type Receipt, type Started } from '@/lib/api/types';
 import { AnswerBuffer } from '@/lib/idb/answerBuffer';
 import * as media from '@/lib/media/mediaStore';
@@ -195,6 +195,7 @@ export function useExamRuntime(attemptId: string) {
         store.getState().set({ attempt: { ...attempt, deadline: ack.deadline, sectionDeadline: ack.sectionDeadline } });
       }
     });
+    const stopSessionKeeper = keepSessionFresh();
     const offEvents = subscribe('/user/queue/attempt-events', (body) => {
       const event = body as AttemptEventPush;
       if (event.attemptId !== attemptId) {
@@ -234,6 +235,7 @@ export function useExamRuntime(attemptId: string) {
       clearInterval(timer);
       offAck();
       offEvents();
+      stopSessionKeeper();
       window.removeEventListener('online', online);
     };
   }, [live, attemptId, refresh, store]);
