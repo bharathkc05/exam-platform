@@ -75,6 +75,8 @@ A HackerRank/HirePro-style web platform for running timed, randomized, proctored
 | P3 | Coding Engine | CodeQuestion authoring, Monaco editor, Judge0 (≥1.13.1, isolated) via Redis queue, rate-limited Run (sample tests) vs Submit (hidden tests), paste/keystroke telemetry + replay, post-exam JPlag similarity |
 | P4 | Live Human Proctoring | LiveKit SFU (webcam + screen), simulcast grid vs focus view, track ended/mute detection, Proctor Dashboard, warn/pause/resume/extend/terminate (REST commands, STOMP push), candidate "raise hand" |
 
+**Delivery plan (agreed 2026-11):** P1, then live human proctoring from P4 (LiveKit webcam + screen feeds, proctor grid/focus, proctor actions, raise hand, proctor-triggered snapshot evidence) together with the privacy parts of P2 (evidence pipeline for proctor captures, retention purge, data-principal requests). Client-side AI proctoring (the rest of P2), the coding engine (P3) and session video recording are **deferred to future work**; their requirements stay in this document unchanged.
+
 Note: The outbox and Kafka backbone are P1 infrastructure. Grading, audit, notifications and review all depend on lifecycle events from day one (ARCHITECTURE.md AD-1/AD-2). P2 adds the evidence pipeline and AI flag producers on top of it.
 
 ---
@@ -414,7 +416,7 @@ Design note: blocking overlays are client-side and don't change attempt state. O
   - MANUAL (examiner clicks release).
   - AT_HARD_CLOSE (automatic after the window and all extensions end and grading completes).
   - AFTER_REVIEW (automatic once no OPEN/IN_REVIEW cases remain for the exam). Attempts with unresolved cases are withheld individually ("Under review").
-- **RES-2** resultVisibility: SCORE_ONLY, SECTION_BREAKDOWN, or FULL_REVIEW (questions, candidate answers, correct answers; code hidden-test details never shown).
+- **RES-2** resultVisibility: SCORE_ONLY, SECTION_BREAKDOWN, or FULL_REVIEW (questions, candidate answers, correct answers; code hidden-test details never shown). Correct answers become visible only through the released result, i.e. after the whole exam closed and results were released, never during or right after an individual attempt.
 - **RES-3** Examiner dashboard per exam: attempt counts by state, absent (never started, derived), score distribution, per-item difficulty index and discrimination (upper/lower 27%), flag summary, and review progress.
 - **RES-4** CSV export of results, honoring invalidation and withheld status.
 - **RES-5** The exam reaches CLOSED only after all attempts are terminal (graded or never started at hardClose + max extension).

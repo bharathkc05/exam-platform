@@ -77,7 +77,7 @@ These protect fairness, security and the PRD's guarantees. Never weaken one to m
 
 **Server authority**
 1. Time is server-authoritative. Deadlines come from `DeadlinePolicy` only. Client clocks never decide anything (`ATT-2..5`).
-2. Answer keys, `correct` flags, stable option IDs and hidden tests never appear in any STUDENT-facing response, WS message, log or cache entry. Grading happens only inside `assessment` via `GradingFacade`, which returns scores only (`QB-6`, AD-5).
+2. Answer keys, `correct` flags, stable option IDs and hidden tests never appear in any STUDENT-facing response, WS message, log or cache entry. Grading happens only inside `assessment` via `GradingFacade`, which returns scores only (`QB-6`, AD-5). The single exception is the released FULL_REVIEW result (`RES-2`): after results are released, assessment may return the correct option *texts* / accepted answers for that candidate's items through a dedicated facade call. Never before release, never stable option IDs, never hidden tests.
 3. An answer is acknowledged only after the PostgreSQL commit (`SAV-1`). Saves are idempotent by `clientSeq`.
 
 **State and data**
@@ -226,6 +226,8 @@ Work strictly in phase order. Don't start a phase until the previous phase's PRD
 7. M7 Grading & results: strategies, orchestration, overrides/regrade, release modes, dashboard, CSV.
 8. M8 Review & audit: P1 flags, risk scoring, review queue, audit writer + hash chain + verify.
 9. M9 Hardening: load tests (NFR-2), chaos script, all P1 acceptance criteria.
+
+**Agreed delivery path after P1 (2026-11):** M8 → Authoring UI → Exam management, admin and reviewer UI → Live proctoring 1 (LiveKit, candidate webcam + screen, proctor grid/focus) → Live proctoring 2 (proctor actions, raise hand, live alerts, proctor-triggered snapshot evidence) → Privacy essentials (retention purge, DPDP export/erasure) → M9 hardening → production readiness. All new screens follow the HackerRank-style layout and styling of the candidate UI. **Deferred to future work:** P2 client-side AI proctoring (MediaPipe, AI flags, tracker), P3 coding, session recording.
 
 **P2 — AI Proctoring:** MediaPipe worker, AI flags + debounce, tracker heartbeat, evidence POST-policy pipeline, full review workflow, retention purge, DPDP export/erasure.
 
