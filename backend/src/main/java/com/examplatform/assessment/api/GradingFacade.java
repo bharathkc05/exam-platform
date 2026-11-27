@@ -46,6 +46,28 @@ public interface GradingFacade {
         }
     }
 
+    /** RES-2 key request for one delivered item. */
+    record KeyRequest(String itemKey, UUID paperItemId, UUID questionVersionId) {
+    }
+
+    /**
+     * RES-2 / invariant 2 exception: the correct answer of one item, for a released FULL_REVIEW result only. Option IDs
+     * are stable IDs; the caller maps them to the candidate's opaque IDs and must never expose them.
+     *
+     * @param correctOptionIds MCQ only
+     * @param trueFalse        TRUE_FALSE only
+     * @param acceptedPerBlank FILL_BLANK only: accepted answers per blank (REGEX patterns as authored)
+     */
+    record AnswerKey(String itemKey, List<String> correctOptionIds, Boolean trueFalse, List<List<String>> acceptedPerBlank) {
+        public AnswerKey {
+            correctOptionIds = correctOptionIds == null ? List.of() : List.copyOf(correctOptionIds);
+            acceptedPerBlank = acceptedPerBlank == null ? List.of() : acceptedPerBlank.stream().map(List::copyOf).toList();
+        }
+    }
+
+    /** Correct answers in request order, honouring the exam's active overrides. Call only after results are released. */
+    List<AnswerKey> releasedKeys(UUID examId, List<KeyRequest> requests);
+
     /** Scores in request order. */
     List<ItemScore> grade(UUID examId, List<GradeRequest> requests);
 

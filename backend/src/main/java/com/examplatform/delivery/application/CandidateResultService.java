@@ -1,5 +1,6 @@
 package com.examplatform.delivery.application;
 
+import com.examplatform.assessment.api.GradingFacade;
 import com.examplatform.delivery.domain.answer.AnswerPayload;
 import com.examplatform.delivery.domain.attempt.AttemptState;
 import com.examplatform.delivery.domain.attempt.ExamAttempt;
@@ -39,16 +40,18 @@ public class CandidateResultService {
     private final AttemptRuntimeDao answers;
     private final SnapshotStore store;
     private final AttemptContent content;
+    private final GradingFacade grading;
     private final JsonMapper json;
 
     CandidateResultService(AttemptRepository attempts, ExamRepository exams, ScoreDao scores, AttemptRuntimeDao answers,
-                           SnapshotStore store, AttemptContent content, JsonMapper json) {
+                           SnapshotStore store, AttemptContent content, GradingFacade grading, JsonMapper json) {
         this.attempts = attempts;
         this.exams = exams;
         this.scores = scores;
         this.answers = answers;
         this.store = store;
         this.content = content;
+        this.grading = grading;
         this.json = json;
     }
 
@@ -98,16 +101,39 @@ public class CandidateResultService {
                                                     Map<String, ScoreDao.ItemScoreRow> byKey) {
         Map<String, AnswerPayload> given = new HashMap<>();
         answers.answers(attempt.id()).forEach(a -> given.put(a.itemKey(), json.readValue(a.payload(), AnswerPayload.class)));
+        Map<String, ResultViews.CorrectAnswer> correct = correctAnswers(attempt.examId(), snapshot);
         List<ResultViews.ReviewedItem> items = new ArrayList<>();
         for (SnapshotContent.Section section : snapshot.sections()) {
             for (AttemptViews.Item item : content.section(section, attempt).items()) {
                 ScoreDao.ItemScoreRow score = byKey.get(item.itemKey());
                 items.add(new ResultViews.ReviewedItem(section.ordinal(), item.itemKey(), item.type().name(), item.stem(),
-                        item.options(), given.get(item.itemKey()), score == null ? null : score.awarded(),
-                        score == null ? item.marks() : score.maxMarks(), score == null ? null : score.explanation()));
+                        item.options(), given.get(item.itemKey()), correct.get(item.itemKey()),
+                        score == null ? null : score.awarded(), score == null ? item.marks() : score.maxMarks(),
+                        score == null ? null : score.explanation()));
             }
         }
         return items;
+    }
+
+    /** RES-2: keys from assessment (released results only), stable option IDs mapped to this candidate's opaque IDs. */
+    private Map<String, ResultViews.CorrectAnswer> correctAnswers(UUID examId, SnapshotContent snapshot) {
+        List<SnapshotContent.Item> delivered = snapshot.sections().stream().flatMap(s -> s.items().stream()).toList();
+        Map<String, SnapshotContent.Item> byKey = delivered.stream()
+                .collect(Collectors.toMap(SnapshotContent.Item::itemKey, Function.identity()));
+        Map<String, ResultViews.CorrectAnswer> correct = new HashMap<>();
+        for (GradingFacade.AnswerKey key : grading.releasedKeys(examId, delivered.stream()
+                .map(i -> new GradingFacade.KeyRequest(i.itemKey(), i.paperItemId(), i.questionVersionId())).toList())) {
+            SnapshotContent.Item item = byKey.get(key.itemKey());
+            Map<String, String> stableToOpaque = item.opaqueToStable().entrySet().stream()
+                    .collect(Collectors.toMap(Map.Entry::getValue, Map.Entry::getKey));
+            List<String> opaque = item.optionOrder().stream()
+                    .filter(id -> key.correctOptionIds().contains(item.opaqueToStable().get(id))).toList();
+            if (opaque.size() != key.correctOptionIds().stream().filter(stableToOpaque::containsKey).count()) {
+                throw new IllegalStateException("Answer key does not match the delivered options of " + key.itemKey());
+            }
+            correct.put(key.itemKey(), new ResultViews.CorrectAnswer(opaque, key.trueFalse(), key.acceptedPerBlank()));
+        }
+        return correct;
     }
 
     private static ResultViews.MyResult result(Exam exam, ExamAttempt attempt, ResultViews.ResultStatus status,

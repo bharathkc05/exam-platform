@@ -63,11 +63,20 @@ public final class ResultViews {
     }
 
     /**
-     * FULL_REVIEW item: the question as the candidate saw it, their answer and the score. Correct answers are not
-     * included: CLAUDE.md invariant 2 forbids them in student-facing responses (open question to the product owner).
+     * RES-2 correct answer of a released FULL_REVIEW item, in the candidate's own terms: option IDs are the opaque IDs
+     * of their snapshot, never stable IDs (invariant 2 exception for released results only).
      */
+    public record CorrectAnswer(List<String> optionIds, Boolean value, List<List<String>> acceptedPerBlank) {
+        public CorrectAnswer {
+            optionIds = optionIds == null ? List.of() : List.copyOf(optionIds);
+            acceptedPerBlank = acceptedPerBlank == null ? List.of() : acceptedPerBlank.stream().map(List::copyOf).toList();
+        }
+    }
+
+    /** FULL_REVIEW item: the question as the candidate saw it, their answer, the correct answer and the score. */
     public record ReviewedItem(int section, String itemKey, String type, String stem, List<AttemptViews.Option> options,
-                               AnswerPayload answer, BigDecimal awarded, BigDecimal max, String explanation) {
+                               AnswerPayload answer, CorrectAnswer correctAnswer, BigDecimal awarded, BigDecimal max,
+                               String explanation) {
         public ReviewedItem {
             options = List.copyOf(options);
         }

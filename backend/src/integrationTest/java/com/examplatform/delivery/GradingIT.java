@@ -181,6 +181,12 @@ class GradingIT extends AttemptItSupport {
         assertThat(mine.get("sections")).hasSize(2);
         assertThat(mine.get("items")).hasSize(4);
         assertThat(mine.get("items").get(1).get("answer").get("kind").asString()).isEqualTo("CHOICE");
+        // RES-2 (invariant 2 exception): after release the correct answer is shown, in the candidate's opaque IDs.
+        assertThat(mine.get("items").get(0).get("correctAnswer").get("value").asBoolean()).isTrue();
+        JsonNode mcq = mine.get("items").get(1);
+        String rightOption = mcq.get("options").valueStream().filter(o -> o.get("text").asString().startsWith("right"))
+                .findFirst().orElseThrow().get("id").asString();
+        assertThat(mcq.get("correctAnswer").get("optionIds").get(0).asString()).isEqualTo(rightOption);
         assertThat(body).doesNotContain("\"correct\"").doesNotContainPattern("\"o[a-z0-9]{8}\"");
         assertThat(outboxCount("exam.lifecycle", exam.examId(), "payload -> 'payload' ->> 'kind'", "RESULTS_RELEASED"))
                 .isEqualTo(1);

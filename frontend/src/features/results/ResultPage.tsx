@@ -22,6 +22,8 @@ interface MyResult {
     stem: string;
     options: { id: string; text: string }[];
     answer: AnswerPayload | null;
+    /** RES-2: shown only in released results; option IDs are this attempt's opaque IDs. */
+    correctAnswer: { optionIds: string[]; value: boolean | null; acceptedPerBlank: string[][] } | null;
     awarded: number | null;
     max: number;
     explanation: string | null;
@@ -42,6 +44,23 @@ function answerText(item: MyResult['items'][number]): string {
     case 'FILL_BLANK':
       return a.blanks.map((b, i) => `${i + 1}: ${b || '—'}`).join('  ');
   }
+}
+
+function correctText(item: MyResult['items'][number]): string | null {
+  const c = item.correctAnswer;
+  if (!c) {
+    return null;
+  }
+  if (c.optionIds.length > 0) {
+    return c.optionIds.map((id) => item.options.find((o) => o.id === id)?.text ?? '?').join(', ');
+  }
+  if (c.value !== null) {
+    return c.value ? 'True' : 'False';
+  }
+  if (c.acceptedPerBlank.length > 0) {
+    return c.acceptedPerBlank.map((accepted, i) => `${i + 1}: ${accepted.join(' / ')}`).join('  ');
+  }
+  return null;
 }
 
 function pct(value: number, max: number): number {
@@ -125,6 +144,9 @@ export function ResultPage() {
                       </Tag>
                     </div>
                     <p className="text-sm text-slate-700"><span className="text-slate-500">Your answer:</span> {answerText(item)}</p>
+                    {correctText(item) ? (
+                      <p className="text-sm text-emerald-800"><span className="text-slate-500">Correct answer:</span> {correctText(item)}</p>
+                    ) : null}
                     {item.explanation ? <p className="text-xs text-slate-500">{item.explanation}</p> : null}
                   </li>
                 ))}

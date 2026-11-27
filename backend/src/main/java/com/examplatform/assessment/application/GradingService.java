@@ -9,10 +9,12 @@ import com.examplatform.assessment.domain.paper.ExamPaper;
 import com.examplatform.assessment.domain.paper.ItemSelection;
 import com.examplatform.assessment.domain.paper.PaperItem;
 import com.examplatform.assessment.domain.paper.QuestionRef;
+import com.examplatform.assessment.domain.question.FibPayload;
 import com.examplatform.assessment.domain.question.McqPayload;
 import com.examplatform.assessment.domain.question.Question;
 import com.examplatform.assessment.domain.question.QuestionContent;
 import com.examplatform.assessment.domain.question.QuestionPayload;
+import com.examplatform.assessment.domain.question.TrueFalsePayload;
 import com.examplatform.assessment.domain.validation.ValidationResult;
 import com.examplatform.assessment.domain.validation.ValidatorRegistry;
 import com.examplatform.assessment.persistence.AssessmentQueries;
@@ -100,6 +102,34 @@ class GradingService implements GradingFacade {
                     override.map(ActiveOverride::id).orElse(null)));
         }
         return scores;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AnswerKey> releasedKeys(UUID examId, List<KeyRequest> requests) {
+        Map<UUID, Question> byId = questions.findAllById(requests.stream().map(KeyRequest::questionVersionId)
+                        .collect(Collectors.toSet())).stream()
+                .collect(Collectors.toMap(Question::id, Function.identity()));
+        Map<Target, QuestionPayload> corrected = overrides.active(examId).stream()
+                .filter(o -> o.payloadJson() != null)
+                .collect(Collectors.toMap(o -> new Target(o.paperItemId(), o.questionId()),
+                        o -> json.readValue(o.payloadJson(), QuestionPayload.class)));
+        List<AnswerKey> keys = new ArrayList<>(requests.size());
+        for (KeyRequest request : requests) {
+            Question question = byId.get(request.questionVersionId());
+            if (question == null) {
+                throw new IllegalArgumentException("Unknown question version " + request.questionVersionId());
+            }
+            QuestionPayload payload = corrected.getOrDefault(new Target(request.paperItemId(), request.questionVersionId()),
+                    question.payload());
+            keys.add(switch (payload) {
+                case McqPayload mcq -> new AnswerKey(request.itemKey(), List.copyOf(mcq.correctIds()), null, null);
+                case TrueFalsePayload tf -> new AnswerKey(request.itemKey(), null, tf.correct(), null);
+                case FibPayload fib -> new AnswerKey(request.itemKey(), null, null,
+                        fib.blanks().stream().map(FibPayload.FibBlank::accepted).toList());
+            });
+        }
+        return keys;
     }
 
     @Override
