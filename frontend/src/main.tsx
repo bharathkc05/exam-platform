@@ -21,6 +21,8 @@ import { ExamFormPage } from '@/features/exams/manage/ExamFormPage';
 import { ExamsListPage } from '@/features/exams/manage/ExamsListPage';
 import { CaseDetailPage } from '@/features/review/CaseDetailPage';
 import { ReviewQueuePage } from '@/features/review/ReviewQueuePage';
+import { LiveExamsPage } from '@/features/live/LiveExamsPage';
+import { LiveRoomPage } from '@/features/live/LiveRoomPage';
 import { ResultPage } from '@/features/results/ResultPage';
 import { SystemCheckPage } from '@/features/system-check/SystemCheckPage';
 import './index.css';
@@ -58,7 +60,7 @@ function Home() {
     case 'ADMIN':
       return <Navigate to="/admin/users" replace />;
     default:
-      return <Navigate to="/review" replace />;
+      return <Navigate to="/live" replace />;
   }
 }
 
@@ -97,6 +99,13 @@ const router = createBrowserRouter([
         children: [
           { path: '/review', element: <ReviewQueuePage /> },
           { path: '/review/cases/:caseId', element: <CaseDetailPage /> },
+        ],
+      },
+      {
+        element: <RequireRole roles={['PROCTOR', 'ADMIN']} />,
+        children: [
+          { path: '/live', element: <LiveExamsPage /> },
+          { path: '/live/exams/:examId', element: <LiveRoomPage /> },
         ],
       },
       {

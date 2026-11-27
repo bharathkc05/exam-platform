@@ -1,5 +1,6 @@
 import { api, ApiError } from '@/lib/api/client';
 import type { AnswerPayload, AttemptState, Receipt, SaveAck, Section, Started } from '@/lib/api/types';
+import type { JoinToken } from '@/lib/live/publisher';
 import type { SaveOutcome } from './answerSync';
 
 /** Delivery attempt endpoints (ARCHITECTURE §6.2). */
@@ -16,6 +17,8 @@ export const attemptApi = {
   /** PRD ATT-8; the Idempotency-Key makes a retried submit harmless (ARCHITECTURE §6.1). */
   submit: (attemptId: string, idempotencyKey: string) =>
     api<Receipt>(`${base(attemptId)}/submit`, { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey } }),
+  /** PRD LIV-1: publish-only SFU token for this running attempt. */
+  liveToken: (attemptId: string) => api<JoinToken>(`${base(attemptId)}/livekit-token`, { method: 'POST' }),
 };
 
 /** PRD SAV-1 transport: 5 s timeout (ARCHITECTURE §4.2), errors mapped to retry / reject / conflict. */

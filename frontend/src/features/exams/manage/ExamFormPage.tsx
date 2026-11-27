@@ -9,11 +9,24 @@ import type { Capability } from '@/lib/api/types';
 import { fromLocalInput, toLocalInput } from '@/lib/time/serverClock';
 import { examsApi, type DirectoryEntry, type ExamInput, type ExamView, type ReleaseMode, type Visibility } from './api';
 
+/** PRD EXM-2: live proctoring needs webcam and screen share, so they switch together. */
+export function toggleCapability(current: Capability[], id: Capability): Capability[] {
+  const on = !current.includes(id);
+  let next = on ? [...current, id] : current.filter((c) => c !== id);
+  if (on && id === 'LIVE_PROCTORING') {
+    next = [...new Set<Capability>([...next, 'WEBCAM_REQUIRED', 'SCREEN_SHARE_REQUIRED'])];
+  }
+  if (!on && (id === 'WEBCAM_REQUIRED' || id === 'SCREEN_SHARE_REQUIRED')) {
+    next = next.filter((c) => c !== 'LIVE_PROCTORING');
+  }
+  return next;
+}
+
 const CAPABILITIES: { id: Capability; label: string; hint: string; available: boolean }[] = [
   { id: 'LOCKDOWN', label: 'Fullscreen lockdown', hint: 'Fullscreen, tab and clipboard monitoring', available: true },
   { id: 'SCREEN_SHARE_REQUIRED', label: 'Entire-screen share', hint: 'Candidates must share their whole screen', available: true },
   { id: 'WEBCAM_REQUIRED', label: 'Webcam', hint: 'Camera on, baseline photo at the check', available: true },
-  { id: 'LIVE_PROCTORING', label: 'Live proctoring', hint: 'Proctors watch live feeds (coming soon)', available: false },
+  { id: 'LIVE_PROCTORING', label: 'Live proctoring', hint: 'Assigned proctors watch webcam and screen live; needs both', available: true },
   { id: 'AI_FACE_MONITORING', label: 'AI face monitoring', hint: 'Future release', available: false },
   { id: 'EVIDENCE_SNAPSHOTS', label: 'Evidence snapshots', hint: 'Future release', available: false },
 ];
@@ -173,7 +186,7 @@ function Form({ exam }: { exam: ExamView | null }) {
                 ${!c.available ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}
                 ${input.capabilities.includes(c.id) ? 'border-emerald-500 bg-emerald-50' : 'border-slate-300'}`}>
                 <input type="checkbox" className="mt-0.5 h-4 w-4 accent-emerald-600" disabled={!c.available}
-                  checked={input.capabilities.includes(c.id)} onChange={() => set({ capabilities: toggle(input.capabilities, c.id) })} />
+                  checked={input.capabilities.includes(c.id)} onChange={() => set({ capabilities: toggleCapability(input.capabilities, c.id) })} />
                 <span><span className="block font-medium">{c.label}</span><span className="text-xs text-slate-500">{c.hint}</span></span>
               </label>
             ))}

@@ -14,10 +14,14 @@ const TABS: Record<Role, { to: string; label: string }[]> = {
   ADMIN: [
     { to: '/admin/users', label: 'Users' },
     { to: '/admin/cohorts', label: 'Cohorts' },
+    { to: '/live', label: 'Live' },
     { to: '/review', label: 'Review' },
     { to: '/admin/audit', label: 'Audit' },
   ],
-  PROCTOR: [{ to: '/review', label: 'Review' }],
+  PROCTOR: [
+    { to: '/live', label: 'Live' },
+    { to: '/review', label: 'Review' },
+  ],
   STUDENT: [],
 };
 

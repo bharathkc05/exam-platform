@@ -7,6 +7,8 @@ import { useLockdown, type Lockdown } from './lockdown/useLockdown';
 import { QuestionView } from './QuestionView';
 import { isAnswered, useRuntime } from './runtimeStore';
 import { useExamRuntime } from './useExamRuntime';
+import { useLivePublisher } from './useLivePublisher';
+import type { LiveStatus } from '@/lib/live/publisher';
 import { Watermark } from './Watermark';
 
 /** The candidate's test screen (PRD ATT-1..9, SAV-3, LCK-*, WMK-*, SPT-*, ACC-3). */
@@ -140,6 +142,17 @@ function Timer({ deadline, label }: { deadline: string | null; label: string }) 
 }
 
 /** PRD SAV-3: All saved / Saving… / Offline — N answers pending. */
+/** PRD LIV-1, PRV-1: candidates always see when they are streamed live to a proctor. */
+function LiveIndicator({ status }: { status: LiveStatus }) {
+  const [dot, text] = status === 'live' ? ['bg-red-500', 'Live proctored']
+    : status === 'off' ? ['bg-slate-500', 'Live feed off'] : ['bg-amber-400 animate-pulse', 'Connecting live feed…'];
+  return (
+    <span className="flex items-center gap-2 text-xs font-medium text-slate-200" role="status" aria-live="polite">
+      <span className={`h-2 w-2 rounded-full ${dot}`} aria-hidden />{text}
+    </span>
+  );
+}
+
 function SyncIndicator() {
   const sync = useRuntime((s) => s.sync);
   const text = sync.status === 'saved' ? 'All saved'
@@ -163,6 +176,8 @@ function TestScreen({ attemptId, runtime }: { attemptId: string; runtime: Runtim
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [submitOpen, setSubmitOpen] = useState(false);
   const lockdown = useLockdown(attemptId, attempt?.capabilities ?? [], true);
+  const live = useLivePublisher(attemptId, Boolean(attempt?.capabilities.includes('LIVE_PROCTORING'))
+    && (phase === 'running' || phase === 'paused'));
   const { record } = lockdown;
   const onTamper = useCallback(() => record('WATERMARK_TAMPERED'), [record]);
 
@@ -194,6 +209,7 @@ function TestScreen({ attemptId, runtime }: { attemptId: string; runtime: Runtim
             </span>
           ))}
         </nav>
+        {attempt.capabilities.includes('LIVE_PROCTORING') ? <LiveIndicator status={live} /> : null}
         <SyncIndicator />
         {attempt.sectionDeadline && attempt.sectionDeadline !== attempt.deadline
           ? <Timer deadline={attempt.sectionDeadline} label="Section time left" /> : null}

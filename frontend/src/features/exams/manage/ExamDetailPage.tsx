@@ -252,9 +252,23 @@ function HistoryDialog({ examId, attemptId, name, onClose }: { examId: string; a
   );
 }
 
+/** PRD LIV-2: on a live exam each proctor watches at most this many candidates; up to RECOMMENDED is comfortable. */
+const LIVE_HARD_CAP = 50;
+const LIVE_RECOMMENDED = 30;
+
+/** Round-robin split of the candidates between the proctors (PRD LIV-2). */
+export function splitEvenly(proctorIds: string[], candidateIds: string[]): { proctorId: string; candidateIds: string[] }[] {
+  const lists = proctorIds.map(() => [] as string[]);
+  candidateIds.forEach((c, i) => lists[i % proctorIds.length]?.push(c));
+  return proctorIds.map((proctorId, i) => ({ proctorId, candidateIds: lists[i] ?? [] }));
+}
+
 function Proctors({ exam }: { exam: ExamView }) {
   const client = useQueryClient();
+  const live = exam.capabilities.includes('LIVE_PROCTORING');
   const assignments = useQuery({ queryKey: ['exams', exam.id, 'proctors'], queryFn: () => examsApi.proctors(exam.id) });
+  const candidates = useQuery({ queryKey: ['exams', exam.id, 'candidates'], queryFn: () => examsApi.candidates(exam.id),
+    enabled: live && exam.status !== 'DRAFT' });
   const [added, setAdded] = useState<DirectoryEntry[]>([]);
   const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
   const ids = (assignments.data ?? []).map((a) => a.proctorId);
@@ -262,24 +276,56 @@ function Proctors({ exam }: { exam: ExamView }) {
     ...(assignments.data ?? []).map((a) => ({ id: a.proctorId, fullName: a.proctorName ?? a.proctorId, externalId: null, role: 'PROCTOR' as const })),
     ...added,
   ];
-  const save = async (next: string[]) => {
+  const total = candidates.data?.length ?? null;
+  const coverage = (assignments.data ?? []).map((a) => ({
+    ...a, covers: a.candidateIds.length === 0 ? total : a.candidateIds.length,
+  }));
+  const assign = async (next: { proctorId: string; candidateIds: string[] }[], ok: string) => {
     setMessage(null);
     try {
-      await examsApi.assignProctors(exam.id, next.map((proctorId) => ({
-        proctorId, candidateIds: assignments.data?.find((a) => a.proctorId === proctorId)?.candidateIds ?? [] })));
+      await examsApi.assignProctors(exam.id, next);
       await client.invalidateQueries({ queryKey: ['exams', exam.id, 'proctors'] });
-      setMessage({ tone: 'success', text: 'Proctors updated.' });
+      setMessage({ tone: 'success', text: ok });
     } catch (e) {
       setMessage({ tone: 'error', text: e instanceof ApiError ? e.message : 'Saving failed.' });
     }
   };
+  const save = (next: string[]) => assign(next.map((proctorId) => ({
+    proctorId, candidateIds: assignments.data?.find((a) => a.proctorId === proctorId)?.candidateIds ?? [] })), 'Proctors updated.');
+  const needed = total === null ? 0 : Math.ceil(total / LIVE_HARD_CAP);
   return (
     <Card title="Proctors">
-      <p className="mb-3 text-sm text-slate-600">Assigned proctors review this exam's flagged attempts and can extend time or end attempts.</p>
+      <p className="mb-3 text-sm text-slate-600">
+        Assigned proctors review this exam's flagged attempts and can extend time or end attempts.
+        {live ? ` On this live exam they also watch webcam and screen feeds: at most ${LIVE_HARD_CAP} candidates each (${LIVE_RECOMMENDED} recommended).` : ''}
+      </p>
       {message ? <div className="mb-3"><Alert tone={message.tone}>{message.text}</Alert></div> : null}
-      <PeoplePicker role="PROCTOR" label="Assigned to the whole exam" selectedIds={ids} known={known}
+      <PeoplePicker role="PROCTOR" label="Proctors" selectedIds={ids} known={known}
         onAdd={(p) => { setAdded((k) => [...k, p]); void save([...ids, p.id]); }}
         onRemove={(id) => void save(ids.filter((x) => x !== id))} />
+      {live && exam.status !== 'DRAFT' && coverage.length > 0 ? (
+        <div className="mt-5 border-t border-slate-200 pt-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-semibold text-slate-900">Live coverage{total !== null ? ` · ${total} candidates` : ''}</h3>
+            <Button variant="secondary" disabled={!candidates.data || ids.length === 0}
+              onClick={() => void assign(splitEvenly(ids, (candidates.data ?? []).map((c) => c.userId)), 'Candidates split between the proctors.')}>
+              Split candidates evenly
+            </Button>
+          </div>
+          {needed > ids.length ? <div className="mb-3"><Alert tone="warning">At least {needed} proctors are needed to keep everyone at or below {LIVE_HARD_CAP}.</Alert></div> : null}
+          <ul className="space-y-1 text-sm">
+            {coverage.map((a) => (
+              <li key={a.proctorId} className="flex items-center justify-between">
+                <span>{a.proctorName ?? a.proctorId}{a.candidateIds.length === 0 ? ' (whole exam)' : ''}</span>
+                <span className={a.covers !== null && a.covers > LIVE_HARD_CAP ? 'font-semibold text-red-700'
+                  : a.covers !== null && a.covers > LIVE_RECOMMENDED ? 'font-semibold text-amber-700' : 'text-slate-600'}>
+                  {a.covers ?? '…'} candidates
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </Card>
   );
 }
