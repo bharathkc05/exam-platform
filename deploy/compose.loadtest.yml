@@ -1,0 +1,26 @@
+# Load and chaos testing (PRD NFR-1/NFR-2, P1 acceptance 14 and 18). Adds a pinned k6 runner on the public network
+# and lets it reach the proxy by its public host names, so requests take the production path: Caddy (TLS,
+# least_conn) across both app replicas. Never used in production.
+#
+#   docker compose -f docker-compose.yml -f deploy/compose.loadtest.yml run --rm k6 run /scripts/seed.js
+#   docker compose -f docker-compose.yml -f deploy/compose.loadtest.yml run --rm k6 run /scripts/autosave-steady.js
+services:
+  proxy:
+    networks:
+      public:
+        aliases: [exam.localhost, files.exam.localhost]
+      backend: {}
+
+  k6:
+    image: grafana/k6:1.8.3
+    profiles: ["load"]
+    working_dir: /scripts
+    volumes: ["./load-tests:/scripts"]
+    environment:
+      ADMIN_EMAIL: ${APP_BOOTSTRAP_ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${APP_BOOTSTRAP_ADMIN_PASSWORD:-}
+      STEADY_MINUTES: ${STEADY_MINUTES:-30}
+      STUDENTS: ${STUDENTS:-300}
+      CHAOS: ${CHAOS:-0}
+      K6_NO_USAGE_REPORT: "true"
+    networks: [public]

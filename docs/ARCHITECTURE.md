@@ -1981,7 +1981,7 @@ Rate-limit policies (Bucket4j):
 
 | Policy | Subject | Limit |
 |---|---|---|
-| `login` | ip / email | 10/min/ip; 5 per 15 min/email (then lockout) |
+| `login` | ip / email | 100 burst then 60/min per ip (raised in M9: a 300-candidate cohort behind one campus NAT signs in within 4 min); 5 per 15 min/email (then lockout). Also covers invite acceptance and password reset |
 | `access-code` | attemptId | 5 per 5 min |
 | `save` | attemptId | 10/s burst 20 |
 | `telemetry` | attemptId | 1/s burst 5 |
@@ -2344,6 +2344,13 @@ Implementation notes (privacy essentials):
 - **Retention (PRV-2, F27).** `proctoring-retention` turns RESULTS_RELEASED into `proctoring.exam_retention` (V13: release + `evidenceRetentionDays`, default 90) and sets `purge_after` on the exam's evidence rows. `RetentionPurgeJob` (`ProctoringJobs.retentionPurge`, 03:00 Asia/Kolkata, ShedLock) deletes each due attempt's `evidence/{examId}/{attemptId}/` prefix (captures and the baseline photo), marks its evidence rows purged and records `attempt_purges`; attempts with an OPEN/IN_REVIEW case wait, and the exam completes once none is left. Each run is audited as EVIDENCE_PURGED with counts only. MinIO keeps the 200-day backstop (AD-13).
 - **Export (PRV-3).** JSON at `reports/privacy-exports/{userId}/{requestId}.json`: profile, attempts with the candidate's result view (scores only when RELEASED), flags, evidence list (kind, time, purged; no keys or URLs) and proctor messages. No answers, keys or credentials. A bucket rule expires exports after 30 days; downloads are 5-minute links, audited.
 - **Erasure (PRV-3, USR-5).** `User.anonymize` replaces email (`erased-{id}@anonymized.invalid`), name and external ID, clears the password, sets ANONYMIZED and revokes sessions (refresh tokens and the `user:tva` cache). Attempts, scores and audit rows stay, keyed by the now anonymous user ID. Requests and outcomes are audited (PRIVACY_REQUESTED, PRIVACY_DEFERRED, PRIVACY_COMPLETED, USER_ANONYMIZED).
+
+Implementation notes (M9 hardening):
+- **Session freshness on the socket (ATT-4, AUTH-2).** A STOMP session keeps the access token from its handshake, and `StompAuthInterceptor` rejects frames after that token expires (15 min), so revocation also reaches open sockets. The browser therefore renews its session while an attempt runs, at once and then every 10 minutes (`keepSessionFresh`), and reconnects STOMP after every successful refresh (`onSessionRefreshed` → `reconnect`). Before this, heartbeats went silent about 60 s after expiry (the client only noticed after 30 s without an ack), long enough for the 45 s HEARTBEAT_LOST rule to flag every candidate about every 15 minutes. Found by the load test.
+- **On-demand snapshots (F22).** A candidate who passes the System Check without a snapshot now gets only their own (`SnapshotService.generateForAttempt`). Previously the check ran the whole exam's generation pass inside the request, including eligibility sync and the exam status update. With checks open from T0 − 60 min, early checkers duplicated the job and contended on the exam row's optimistic lock (seen once in the load test).
+- **Login limit.** `login:ip` is a burst of 100, then 60 per minute: a 300-candidate cohort behind one campus NAT signs in within about 4 minutes. The per-email lockout (5 per 15 min) still stops guessing (§6.4).
+- **Audit verification.** `ChainVerifier` verifies up to the head read at the start, in one REPEATABLE READ snapshot, so rows the writer appends meanwhile are not reported as a break.
+- **Load and chaos tests.** `load-tests/` (k6 1.8.3 from Docker) seeds an exam through the public APIs and drives it through Caddy and both replicas with the browser protocol (cookies, CSRF, STOMP heartbeats). `autosave-steady.js` is P1 acceptance 14, and measures proctor push latency across replicas (acceptance 18). `deploy/scripts/chaos.sh` kills a replica, restarts Redis and stops Kafka during a run (F7, F8, acceptance 17). Results are in `docs/P1-ACCEPTANCE.md`.
 
 Production deltas:
 - Judge0 runs on a dedicated VM (privileged workers never share a host with data stores).

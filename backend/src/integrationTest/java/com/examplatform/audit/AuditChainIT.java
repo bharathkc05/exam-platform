@@ -6,6 +6,7 @@ import static org.awaitility.Awaitility.await;
 
 import com.examplatform.audit.application.AuditWriter;
 import com.examplatform.audit.application.ChainVerifier;
+import com.examplatform.shared.auditing.AuditTrail;
 import com.examplatform.shared.events.EventEnvelope;
 import com.examplatform.shared.events.audit.AuditEvent;
 import com.examplatform.shared.ids.UuidV7;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -39,6 +41,8 @@ class AuditChainIT extends IntegrationTestSupport {
     @Autowired JwtService jwt;
     @Autowired JsonMapper json;
     @Autowired WebApplicationContext context;
+    @Autowired AuditTrail trail;
+    @Autowired TransactionTemplate tx;
 
     private EventEnvelope<AuditEvent> event(String action) {
         UUID target = ids.next();
@@ -115,5 +119,26 @@ class AuditChainIT extends IntegrationTestSupport {
                     .hasMessageContaining("append-only");
         }
         assertThat(rowsFor(envelope.eventId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("P1-AC17 / AD-2: an app killed after Kafka accepted an event but before marking it published re-sends it on restart; the audit log still holds it once")
+    void crashBeforeMarkingPublished() {
+        UUID target = ids.next();
+        tx.executeWithoutResult(s -> trail.record(new AuditEvent(null, "SYSTEM", "IT_CRASH_REPLAY", "Test", target, null,
+                null, null, null, Map.of())));
+        String unpublished = "SELECT count(*) FROM infra.outbox_events WHERE aggregate_id = :t AND published_at IS NULL";
+        await().atMost(Duration.ofSeconds(30)).until(() -> jdbc.sql(unpublished).param("t", target).query(Long.class).single() == 0);
+        String audited = "SELECT count(*) FROM audit.audit_logs WHERE action = 'IT_CRASH_REPLAY' AND target_id = :t";
+        await().atMost(Duration.ofSeconds(30)).until(() -> jdbc.sql(audited).param("t", target).query(Long.class).single() == 1);
+
+        // The crash: the row looks unpublished again, exactly as if the process died before markPublished committed.
+        jdbc.sql("UPDATE infra.outbox_events SET published_at = NULL WHERE aggregate_id = :t").param("t", target).update();
+        jdbc.sql("NOTIFY outbox_new").update();
+        await().atMost(Duration.ofSeconds(30)).until(() -> jdbc.sql(unpublished).param("t", target).query(Long.class).single() == 0);
+
+        await().during(Duration.ofSeconds(3)).atMost(Duration.ofSeconds(10))
+                .until(() -> jdbc.sql(audited).param("t", target).query(Long.class).single() == 1);
+        assertThat(verifier.verify().valid()).isTrue();
     }
 }

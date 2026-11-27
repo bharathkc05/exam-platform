@@ -23,3 +23,6 @@ Thumbs.db
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Load-test output (fixture with test credentials, summaries)
+load-tests/out/
