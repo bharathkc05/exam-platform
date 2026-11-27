@@ -3,7 +3,10 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-router';
 import type { Role } from '@/lib/api/types';
-import { Alert, Page, Spinner } from '@/components/ui';
+import { Page, Spinner } from '@/components/ui';
+import { AuditPage } from '@/features/admin/AuditPage';
+import { CohortDetailPage, CohortsPage } from '@/features/admin/CohortsPage';
+import { UsersPage } from '@/features/admin/UsersPage';
 import { BankPage } from '@/features/authoring/BankPage';
 import { BanksPage } from '@/features/authoring/BanksPage';
 import { PaperEditorPage } from '@/features/authoring/PaperEditorPage';
@@ -13,6 +16,11 @@ import { LoginPage } from '@/features/auth/LoginPage';
 import { useMe } from '@/features/auth/session';
 import { ExamPage } from '@/features/exam-runtime/ExamPage';
 import { MyExamsPage } from '@/features/exams/MyExamsPage';
+import { ExamDetailPage } from '@/features/exams/manage/ExamDetailPage';
+import { ExamFormPage } from '@/features/exams/manage/ExamFormPage';
+import { ExamsListPage } from '@/features/exams/manage/ExamsListPage';
+import { CaseDetailPage } from '@/features/review/CaseDetailPage';
+import { ReviewQueuePage } from '@/features/review/ReviewQueuePage';
 import { ResultPage } from '@/features/results/ResultPage';
 import { SystemCheckPage } from '@/features/system-check/SystemCheckPage';
 import './index.css';
@@ -47,12 +55,10 @@ function Home() {
       return <MyExamsPage />;
     case 'EXAMINER':
       return <Navigate to="/author/banks" replace />;
+    case 'ADMIN':
+      return <Navigate to="/admin/users" replace />;
     default:
-      return (
-        <Page>
-          <Alert tone="info">The admin and reviewer workspace is part of the next release. Use the API for now.</Alert>
-        </Page>
-      );
+      return <Navigate to="/review" replace />;
   }
 }
 
@@ -80,6 +86,26 @@ const router = createBrowserRouter([
           { path: '/author/papers', element: <PapersPage /> },
           { path: '/author/papers/new', element: <PaperEditorPage /> },
           { path: '/author/papers/:paperId', element: <PaperEditorPage /> },
+          { path: '/author/exams', element: <ExamsListPage /> },
+          { path: '/author/exams/new', element: <ExamFormPage /> },
+          { path: '/author/exams/:examId', element: <ExamDetailPage /> },
+          { path: '/author/exams/:examId/edit', element: <ExamFormPage /> },
+        ],
+      },
+      {
+        element: <RequireRole roles={['PROCTOR', 'EXAMINER', 'ADMIN']} />,
+        children: [
+          { path: '/review', element: <ReviewQueuePage /> },
+          { path: '/review/cases/:caseId', element: <CaseDetailPage /> },
+        ],
+      },
+      {
+        element: <RequireRole roles={['ADMIN']} />,
+        children: [
+          { path: '/admin/users', element: <UsersPage /> },
+          { path: '/admin/cohorts', element: <CohortsPage /> },
+          { path: '/admin/cohorts/:cohortId', element: <CohortDetailPage /> },
+          { path: '/admin/audit', element: <AuditPage /> },
         ],
       },
     ],

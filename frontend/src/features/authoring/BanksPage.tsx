@@ -4,7 +4,7 @@ import { Alert, Button, Field, INPUT, Modal, Spinner, Table, Tag } from '@/compo
 import { useMe } from '@/features/auth/session';
 import { ApiError } from '@/lib/api/client';
 import { useBanks, useCreateBank } from './api';
-import { ExaminerShell, PageHeading } from './ExaminerShell';
+import { ExaminerShell, PageHeading } from '@/components/WorkspaceShell';
 
 /** PRD QB-1: the shared question library. Every examiner can browse every bank; owners change their own. */
 export function BanksPage() {

@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { Alert, Button, Card, Field, INPUT, Modal, Spinner, Tag } from '@/components/ui';
 import { ApiError, type FieldError } from '@/lib/api/client';
 import { authoringApi, useBanks, useQuestion } from './api';
-import { ExaminerShell, PageHeading } from './ExaminerShell';
+import { ExaminerShell, PageHeading } from '@/components/WorkspaceShell';
 import {
   emptyPaper,
   emptySection,

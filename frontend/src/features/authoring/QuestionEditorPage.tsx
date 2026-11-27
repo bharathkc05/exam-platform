@@ -7,7 +7,7 @@ import { useMe } from '@/features/auth/session';
 import { ApiError, type FieldError } from '@/lib/api/client';
 import type { Item } from '@/lib/api/types';
 import { authoringApi, useBank, useQuestion } from './api';
-import { ExaminerShell, PageHeading } from './ExaminerShell';
+import { ExaminerShell, PageHeading } from '@/components/WorkspaceShell';
 import {
   emptyPayload,
   emptyQuestion,

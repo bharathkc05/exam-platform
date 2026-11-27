@@ -81,6 +81,8 @@ async function refreshSession(): Promise<boolean> {
 export interface RequestOptions {
   method?: string;
   body?: unknown;
+  /** Multipart upload; the browser sets the boundary header. */
+  form?: FormData;
   headers?: Record<string, string>;
   /** Aborts the request after this many milliseconds (ARCHITECTURE §4.2: 5 s for saves). */
   timeoutMs?: number;
@@ -111,8 +113,10 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
     await ensureCsrfCookie();
     headers[CSRF_HEADER] = readCookie(CSRF_COOKIE) ?? '';
   }
-  let body: string | undefined;
-  if (options.body !== undefined) {
+  let body: string | FormData | undefined;
+  if (options.form) {
+    body = options.form;
+  } else if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(options.body);
   }

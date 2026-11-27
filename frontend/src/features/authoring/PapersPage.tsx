@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { Alert, LinkButton, Spinner, Table, Tag } from '@/components/ui';
 import { usePapers } from './api';
-import { ExaminerShell, PageHeading } from './ExaminerShell';
+import { ExaminerShell, PageHeading } from '@/components/WorkspaceShell';
 
 /** PRD PAP-1: the examiner's papers. Frozen papers are in use by a published exam and read-only. */
 export function PapersPage() {

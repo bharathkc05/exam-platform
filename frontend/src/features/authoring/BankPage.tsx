@@ -5,7 +5,7 @@ import { Alert, Button, ConfirmDialog, INPUT, LinkButton, Spinner, Table, Tag } 
 import { useMe } from '@/features/auth/session';
 import { ApiError } from '@/lib/api/client';
 import { authoringApi, downloadJson, useBank, type QuestionFilter } from './api';
-import { ExaminerShell, PageHeading } from './ExaminerShell';
+import { ExaminerShell, PageHeading } from '@/components/WorkspaceShell';
 import { SHORT_TYPE, type QuestionStatus, type QuestionType } from './model';
 
 const STATUS_TONE: Record<QuestionStatus, 'green' | 'amber' | 'neutral'> = { PUBLISHED: 'green', DRAFT: 'amber', ARCHIVED: 'neutral' };
