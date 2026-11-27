@@ -11,7 +11,7 @@ class RateLimitPolicyTest {
 
     @ParameterizedTest(name = "{0}: capacity {1}, +{2} per {3}s, failOpen={4}")
     @CsvSource({
-            "LOGIN_IP,     10, 10,  60, false",
+            "LOGIN_IP,    100, 60,  60, false",
             "LOGIN_EMAIL,   5,  5, 900, false",
             "ACCESS_CODE,   5,  5, 300, false",
             "SAVE,         20, 10,   1, true",
@@ -27,5 +27,15 @@ class RateLimitPolicyTest {
         assertThat(policy.refillTokens()).isEqualTo(refill);
         assertThat(policy.refillPeriod()).isEqualTo(Duration.ofSeconds(periodSeconds));
         assertThat(policy.failOpen()).isEqualTo(failOpen);
+    }
+
+    @org.junit.jupiter.api.Test
+    @DisplayName("NFR-1 / AUTH-5: 300 candidates behind one campus NAT IP can all sign in within the last 5 minutes before T0")
+    void natCohortFitsTheLoginWindow() {
+        long cohort = 300;
+        long minutesNeeded = (cohort - RateLimitPolicy.LOGIN_IP.capacity() + RateLimitPolicy.LOGIN_IP.refillTokens() - 1)
+                / RateLimitPolicy.LOGIN_IP.refillTokens();
+        assertThat(minutesNeeded).isLessThanOrEqualTo(4);
+        assertThat(RateLimitPolicy.LOGIN_EMAIL.capacity()).as("brute force still stops per email").isEqualTo(5);
     }
 }

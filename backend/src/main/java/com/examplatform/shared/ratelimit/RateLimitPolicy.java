@@ -10,7 +10,8 @@ import java.time.Duration;
  */
 public enum RateLimitPolicy {
 
-    LOGIN_IP("login:ip", 10, 10, Duration.ofMinutes(1), false),
+    /** NAT-friendly (a whole campus cohort shares one IP); brute force is stopped per email (AUTH-5, M9). */
+    LOGIN_IP("login:ip", 100, 60, Duration.ofMinutes(1), false),
     LOGIN_EMAIL("login:email", 5, 5, Duration.ofMinutes(15), false),
     ACCESS_CODE("access-code", 5, 5, Duration.ofMinutes(5), false),
     SAVE("save", 20, 10, Duration.ofSeconds(1), true),
