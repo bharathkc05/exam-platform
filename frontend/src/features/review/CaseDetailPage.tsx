@@ -5,6 +5,7 @@ import { PageHeading, WorkspaceShell } from '@/components/WorkspaceShell';
 import { Alert, Button, Card, Field, INPUT, Modal, Spinner, Tag } from '@/components/ui';
 import { useMe } from '@/features/auth/session';
 import { ApiError } from '@/lib/api/client';
+import { liveApi } from '@/features/live/model';
 import { formatDateTime } from '@/lib/time/serverClock';
 import { BAND_TONE, label, reviewApi, type CaseDetail, type FlagView, type Outcome } from './api';
 
@@ -94,6 +95,7 @@ export function CaseDetailPage() {
               <div className="flex justify-between"><dt className="text-slate-600">Case</dt><dd>{label(s.status)}</dd></div>
             </dl>
           </Card>
+          <EvidenceCard attemptId={s.attemptId} />
           <Card title="Notes">
             <ol className="mb-3 space-y-3 text-sm">
               {notes.map((n) => (
@@ -118,6 +120,34 @@ export function CaseDetailPage() {
       {reopening ? <TextDialog title="Reopen case" label="Reason (e.g. an appeal)" confirm="Reopen"
         onClose={() => setReopening(false)} onSubmit={(text) => void act(async () => { await reviewApi.reopen(caseId, text); setReopening(false); })} /> : null}
     </WorkspaceShell>
+  );
+}
+
+/** PRD EVD-3, LIV-7: evidence of the attempt; each image opens through a 5-minute link and every view is audited. */
+function EvidenceCard({ attemptId }: { attemptId: string }) {
+  const evidence = useQuery({ queryKey: ['review', 'evidence', attemptId], queryFn: () => liveApi.evidence(attemptId) });
+  const [error, setError] = useState<string | null>(null);
+  const view = async (id: string) => {
+    setError(null);
+    try {
+      window.open((await liveApi.evidenceUrl(id)).url, '_blank', 'noopener,noreferrer');
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not open the image.');
+    }
+  };
+  return (
+    <Card title={`Evidence (${evidence.data?.length ?? 0})`}>
+      <ul className="space-y-2 text-sm">
+        {(evidence.data ?? []).map((e) => (
+          <li key={e.id} className="flex items-center justify-between gap-2">
+            <span>{e.kind === 'MANUAL_CAPTURE' ? `Proctor capture · ${e.feed}` : label(e.kind)}<span className="block text-xs text-slate-500">{formatDateTime(e.uploadedAt)}</span></span>
+            <button type="button" className="font-medium text-emerald-700 hover:underline" onClick={() => void view(e.id)}>View</button>
+          </li>
+        ))}
+        {evidence.data?.length === 0 ? <li className="text-slate-500">No evidence.</li> : null}
+      </ul>
+      {error ? <div className="mt-2"><Alert>{error}</Alert></div> : null}
+    </Card>
   );
 }
 

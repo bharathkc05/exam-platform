@@ -30,6 +30,9 @@ describe('CaseDetailPage', () => {
       if (url === '/api/me') {
         return json({ id: 'proctor-1', email: 'p@x', fullName: 'Proctor', role: 'PROCTOR' });
       }
+      if (url === '/api/review/attempts/a-1/evidence') {
+        return json([]);
+      }
       if (url === '/api/review/cases/c-1/resolve') {
         posted.push(JSON.parse(String(init?.body)));
         return json(DETAIL);

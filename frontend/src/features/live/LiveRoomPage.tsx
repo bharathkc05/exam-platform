@@ -1,13 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ConnectionQuality, type RemoteVideoTrack } from 'livekit-client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { PageHeading, WorkspaceShell } from '@/components/WorkspaceShell';
 import { Alert, Button, INPUT, Spinner, Tag } from '@/components/ui';
 import { useMe } from '@/features/auth/session';
 import { subscribe } from '@/lib/ws/stomp';
 import { formatDateTime } from '@/lib/time/serverClock';
-import { applyDelta, label, liveApi, sortTiles, unattended, type Delta, type Grid, type Staff, type Tile } from './model';
+import { LiveSidebar } from './LiveSidebar';
+import { applyDelta, label, liveApi, sortTiles, unattended, type Alert as LiveAlert, type Delta, type Grid, type HandPush, type Message, type Staff, type Tile } from './model';
+import { ActionBar } from './ProctorActions';
 import { useStaffRoom, type Feed, type RoomStatus } from './useStaffRoom';
 
 const BAND_TONE = { HIGH: 'red', MEDIUM: 'amber', LOW: 'neutral' } as const;
@@ -32,6 +34,23 @@ export function LiveRoomPage() {
     client.setQueryData<Grid>(['live', 'grid', examId], (g) => (g ? applyDelta(g, body as Delta) : g));
   }), [client, examId]);
 
+  const hands = useQuery({ queryKey: ['live', 'hands', examId], queryFn: () => liveApi.hands(examId), refetchInterval: 60_000 });
+  const [alerts, setAlerts] = useState<LiveAlert[]>([]);
+  useEffect(() => subscribe(`/topic/exams/${examId}/hands`, (body) => {
+    const push = body as HandPush;
+    if (push.type === 'CLEARED') {
+      client.setQueryData<Message[]>(['live', 'hands', examId], (list) => list?.filter((h) => h.id !== push.messageId));
+    }
+    void client.invalidateQueries({ queryKey: ['live', 'hands', examId] });
+  }), [client, examId]);
+  useEffect(() => subscribe(`/topic/exams/${examId}/alerts`, (body) => {
+    const alert = body as LiveAlert;
+    const mine = client.getQueryData<Grid>(['live', 'grid', examId])?.tiles.some((t) => t.attemptId === alert.attemptId);
+    if (mine) {
+      setAlerts((list) => [alert, ...list].slice(0, 50));
+    }
+  }), [client, examId]);
+
   const attemptKey = (grid.data?.tiles ?? []).map((t) => t.attemptId).filter(Boolean).join(',');
   const watched = useMemo(() => (attemptKey ? attemptKey.split(',') : []), [attemptKey]);
   const room = useStaffRoom(examId, watched, focus);
@@ -51,6 +70,9 @@ export function LiveRoomPage() {
   const lonely = g.tiles.filter((t) => unattended(t, g.staff)).length;
   const focused = focus ? g.tiles.find((t) => t.attemptId === focus) ?? null : null;
   const isProctor = me.data?.role === 'PROCTOR';
+  const myAttempts = new Set(g.tiles.map((t) => t.attemptId).filter(Boolean));
+  const openHands = (hands.data ?? []).filter((h) => myAttempts.has(h.attemptId));
+  const handOf = (attemptId: string | null) => openHands.find((h) => h.attemptId === attemptId) ?? null;
 
   return (
     <WorkspaceShell>
@@ -70,15 +92,22 @@ export function LiveRoomPage() {
       ) : null}
       {room.status === 'unavailable' ? <div className="mb-4"><Alert tone="warning">Live video is unavailable right now. States and flags still update.</Alert></div> : null}
       {g.tiles.length === 0 ? <Alert tone="info">No candidates are assigned to you in this exam.</Alert> : null}
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" aria-label="Candidates">
-        {tiles.map((t) => (
-          <li key={t.candidateId}>
-            <CandidateTile tile={t} feed={t.attemptId ? room.feeds[t.attemptId] : undefined} staff={g.staff}
-              onFocus={t.attemptId ? () => setFocus(t.attemptId) : undefined} />
-          </li>
-        ))}
-      </ul>
-      {focused ? <FocusView tile={focused} feed={focus ? room.feeds[focus] : undefined} staff={g.staff} onClose={() => setFocus(null)} /> : null}
+      <div className="grid gap-6 xl:grid-cols-[1fr_18rem]">
+        <ul className="grid content-start gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Candidates">
+          {tiles.map((t) => (
+            <li key={t.candidateId}>
+              <CandidateTile tile={t} feed={t.attemptId ? room.feeds[t.attemptId] : undefined} staff={g.staff}
+                handRaised={Boolean(handOf(t.attemptId))} onFocus={t.attemptId ? () => setFocus(t.attemptId) : undefined} />
+            </li>
+          ))}
+        </ul>
+        <LiveSidebar hands={openHands} alerts={alerts} tiles={g.tiles} onOpen={setFocus} />
+      </div>
+      {focused ? (
+        <FocusView tile={focused} feed={focus ? room.feeds[focus] : undefined} staff={g.staff} onClose={() => setFocus(null)}
+          hand={handOf(focused.attemptId)}
+          onDismissHand={(id) => void liveApi.dismissHand(id).then(() => client.invalidateQueries({ queryKey: ['live', 'hands', examId] }))} />
+      ) : null}
     </WorkspaceShell>
   );
 }
@@ -89,8 +118,14 @@ function RoomBadge({ status }: { status: RoomStatus }) {
   return <span role="status" aria-live="polite"><Tag tone={tone}>{text}</Tag></span>;
 }
 
-function TrackVideo({ track, label: aria, className }: { track?: RemoteVideoTrack; label: string; className: string }) {
-  const ref = useRef<HTMLVideoElement>(null);
+function TrackVideo({ track, label: aria, className, videoRef }: {
+  track?: RemoteVideoTrack; label: string; className: string; videoRef?: (el: HTMLVideoElement | null) => void;
+}) {
+  const ref = useRef<HTMLVideoElement | null>(null);
+  const setRef = useCallback((el: HTMLVideoElement | null) => {
+    ref.current = el;
+    videoRef?.(el);
+  }, [videoRef]);
   useEffect(() => {
     const el = ref.current;
     if (!track || !el) {
@@ -104,7 +139,7 @@ function TrackVideo({ track, label: aria, className }: { track?: RemoteVideoTrac
   if (!track) {
     return null;
   }
-  return <video ref={ref} className={className} autoPlay muted playsInline aria-label={aria} />;
+  return <video ref={setRef} className={className} autoPlay muted playsInline aria-label={aria} />;
 }
 
 function StateTag({ state }: { state: string }) {
@@ -127,7 +162,9 @@ function Placeholder({ tile, feed }: { tile: Tile; feed?: Feed }) {
   return <span className="text-sm text-slate-400">{text}</span>;
 }
 
-function CandidateTile({ tile, feed, staff, onFocus }: { tile: Tile; feed?: Feed; staff: Staff[]; onFocus?: () => void }) {
+function CandidateTile({ tile, feed, staff, handRaised, onFocus }: {
+  tile: Tile; feed?: Feed; staff: Staff[]; handRaised: boolean; onFocus?: () => void;
+}) {
   const quality = QUALITY[feed?.quality ?? ConnectionQuality.Unknown];
   const alone = unattended(tile, staff);
   const name = tile.name ?? 'Candidate';
@@ -142,7 +179,10 @@ function CandidateTile({ tile, feed, staff, onFocus }: { tile: Tile; feed?: Feed
             <TrackVideo track={feed.screen} label={`${name} screen`} className="aspect-video w-full object-contain" />
           </div>
         ) : null}
-        <span className="absolute left-2 top-2"><StateTag state={tile.state} /></span>
+        <span className="absolute left-2 top-2 flex gap-1">
+          <StateTag state={tile.state} />
+          {handRaised ? <span className="rounded bg-amber-500 px-1.5 text-xs font-semibold text-white">Hand raised</span> : null}
+        </span>
         <span className="absolute right-2 top-2 flex items-center gap-1 rounded bg-black/60 px-1.5 py-0.5 text-[11px] text-white" title={quality.text}>
           <span className={`h-2 w-2 rounded-full ${quality.dot}`} aria-hidden /><span className="sr-only">{quality.text}</span>
           {tile.attemptId && tile.connected && !tile.screen ? 'no screen' : null}
@@ -164,7 +204,11 @@ function CandidateTile({ tile, feed, staff, onFocus }: { tile: Tile; feed?: Feed
 }
 
 /** Focus view: high layers of webcam and screen for one candidate (LIV-2). Escape closes it. */
-function FocusView({ tile, feed, staff, onClose }: { tile: Tile; feed?: Feed; staff: Staff[]; onClose: () => void }) {
+function FocusView({ tile, feed, staff, onClose, hand, onDismissHand }: {
+  tile: Tile; feed?: Feed; staff: Staff[]; onClose: () => void; hand: Message | null; onDismissHand: (id: string) => void;
+}) {
+  const [webcam, setWebcam] = useState<HTMLVideoElement | null>(null);
+  const [screen, setScreen] = useState<HTMLVideoElement | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -189,12 +233,12 @@ function FocusView({ tile, feed, staff, onClose }: { tile: Tile; feed?: Feed; st
       </div>
       <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[2fr_1fr]">
         <section className="flex min-h-0 items-center justify-center rounded bg-black" aria-label="Screen">
-          {feed?.screen ? <TrackVideo track={feed.screen} label={`${name} screen`} className="max-h-full w-full object-contain" />
+          {feed?.screen ? <TrackVideo track={feed.screen} label={`${name} screen`} className="max-h-full w-full object-contain" videoRef={setScreen} />
             : <span className="text-slate-500">No screen feed</span>}
         </section>
         <div className="flex min-h-0 flex-col gap-4">
           <section className="flex aspect-video items-center justify-center rounded bg-black" aria-label="Webcam">
-            {feed?.camera ? <TrackVideo track={feed.camera} label={`${name} webcam`} className="h-full w-full object-cover" />
+            {feed?.camera ? <TrackVideo track={feed.camera} label={`${name} webcam`} className="h-full w-full object-cover" videoRef={setWebcam} />
               : <span className="text-slate-500">No webcam feed</span>}
           </section>
           <dl className="space-y-2 rounded bg-slate-900 p-4 text-sm">
@@ -203,7 +247,9 @@ function FocusView({ tile, feed, staff, onClose }: { tile: Tile; feed?: Feed; st
             <div className="flex justify-between"><dt className="text-slate-400">Proctors</dt>
               <dd className="text-right">{proctors.map((p) => `${p.name ?? 'Proctor'}${p.online ? '' : ' (offline)'}`).join(', ') || '—'}</dd></div>
           </dl>
-          <p className="text-xs text-slate-400">Live video is not recorded (PRD LIV-7).</p>
+          <ActionBar tile={tile} videos={{ webcam, screen }} hand={hand ? { id: hand.id, body: hand.body } : null}
+            onDismissHand={() => hand && onDismissHand(hand.id)} />
+          <p className="text-xs text-slate-400">Live video is not recorded (PRD LIV-7); Capture now stores still frames as evidence.</p>
         </div>
       </div>
     </div>

@@ -8,6 +8,7 @@ import { QuestionView } from './QuestionView';
 import { isAnswered, useRuntime } from './runtimeStore';
 import { useExamRuntime } from './useExamRuntime';
 import { useLivePublisher } from './useLivePublisher';
+import { useProctorMessages, type ProctorMessage } from './useProctorMessages';
 import type { LiveStatus } from '@/lib/live/publisher';
 import { Watermark } from './Watermark';
 
@@ -176,8 +177,10 @@ function TestScreen({ attemptId, runtime }: { attemptId: string; runtime: Runtim
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [submitOpen, setSubmitOpen] = useState(false);
   const lockdown = useLockdown(attemptId, attempt?.capabilities ?? [], true);
-  const live = useLivePublisher(attemptId, Boolean(attempt?.capabilities.includes('LIVE_PROCTORING'))
-    && (phase === 'running' || phase === 'paused'));
+  const liveExam = Boolean(attempt?.capabilities.includes('LIVE_PROCTORING'));
+  const live = useLivePublisher(attemptId, liveExam && (phase === 'running' || phase === 'paused'));
+  const proctor = useProctorMessages(attemptId, liveExam && (phase === 'running' || phase === 'paused'));
+  const [handOpen, setHandOpen] = useState(false);
   const { record } = lockdown;
   const onTamper = useCallback(() => record('WATERMARK_TAMPERED'), [record]);
 
@@ -214,6 +217,11 @@ function TestScreen({ attemptId, runtime }: { attemptId: string; runtime: Runtim
         {attempt.sectionDeadline && attempt.sectionDeadline !== attempt.deadline
           ? <Timer deadline={attempt.sectionDeadline} label="Section time left" /> : null}
         <Timer deadline={attempt.deadline} label="Test time left" />
+        {liveExam ? (
+          <Button variant="secondary" onClick={() => setHandOpen(true)} disabled={proctor.handRaised}>
+            {proctor.handRaised ? 'Hand raised' : 'Raise hand'}
+          </Button>
+        ) : null}
         <Button onClick={() => setSubmitOpen(true)}>Submit test</Button>
       </header>
 
@@ -278,8 +286,64 @@ function TestScreen({ attemptId, runtime }: { attemptId: string; runtime: Runtim
           answered={Object.values(answers).filter(isAnswered).length}
           marked={Object.keys(marked).length} />
       ) : null}
+      {handOpen ? <RaiseHandDialog onClose={() => setHandOpen(false)} onSend={proctor.raiseHand} /> : null}
+      {proctor.current ? <ProctorMessageDialog message={proctor.current} onAcknowledge={proctor.acknowledge} /> : null}
       <LockdownToast lockdown={lockdown} />
     </div>
+  );
+}
+
+/**
+ * PRD LIV-3: a warning must be acknowledged (no close button, Escape does nothing); a message just needs "OK". The
+ * timer keeps running underneath.
+ */
+function ProctorMessageDialog({ message, onAcknowledge }: { message: ProctorMessage; onAcknowledge: (id: string) => Promise<void> }) {
+  const warning = message.kind === 'WARN';
+  return (
+    <div role="alertdialog" aria-modal="true" aria-labelledby="proctor-msg-title" aria-describedby="proctor-msg-body"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+      <div className={`w-full max-w-md rounded-md border-t-4 bg-white shadow-xl ${warning ? 'border-amber-500' : 'border-emerald-600'}`}>
+        <h2 id="proctor-msg-title" className="px-6 pt-5 text-base font-semibold text-slate-900">
+          {warning ? 'Warning from your proctor' : 'Message from your proctor'}
+        </h2>
+        <p id="proctor-msg-body" className="whitespace-pre-wrap px-6 py-4 text-sm text-slate-800">{message.body}</p>
+        {warning ? <p className="px-6 pb-2 text-xs text-slate-500">This warning is recorded. Your timer keeps running.</p> : null}
+        <div className="flex justify-end border-t border-slate-200 px-6 py-3">
+          <Button autoFocus onClick={() => void onAcknowledge(message.id)}>{warning ? 'I understand' : 'OK'}</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** PRD LIV-5: a short message to the assigned proctors (at most 200 characters). */
+function RaiseHandDialog({ onClose, onSend }: { onClose: () => void; onSend: (text: string) => Promise<string | null> }) {
+  const [text, setText] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    setBusy(true);
+    const problem = await onSend(text.trim());
+    setBusy(false);
+    if (problem) {
+      setError(problem);
+    } else {
+      onClose();
+    }
+  };
+  return (
+    <Dialog title="Raise your hand" onClose={onClose}
+      actions={<>
+        <Button variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button disabled={busy || !text.trim()} onClick={() => void send()}>Send to proctor</Button>
+      </>}>
+      <label className="block text-sm font-medium text-slate-700" htmlFor="raise-hand-text">What do you need help with?</label>
+      <textarea id="raise-hand-text" rows={3} maxLength={200} value={text} onChange={(e) => setText(e.target.value)}
+        className="mt-1 block w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600" />
+      <p className="mt-1 text-right text-xs text-slate-500">{text.length}/200</p>
+      <p className="text-xs text-slate-500">Your timer keeps running while you wait for a reply.</p>
+      {error ? <div className="mt-2"><Alert>{error}</Alert></div> : null}
+    </Dialog>
   );
 }
 
