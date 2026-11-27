@@ -17,6 +17,9 @@ public interface AttemptRepository extends JpaRepository<ExamAttempt, UUID> {
 
     Optional<ExamAttempt> findByExamIdAndUserId(UUID examId, UUID userId);
 
+    /** PRD PRV-3: every attempt of one user. */
+    List<ExamAttempt> findByUserId(UUID userId);
+
     /** PRD ATT-5: running attempts whose deadline has passed. */
     @Query(value = """
             SELECT * FROM delivery.exam_attempts

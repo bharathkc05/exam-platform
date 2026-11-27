@@ -28,6 +28,9 @@ public interface ExamQueryFacade {
     /** A scheduled or open exam with LIVE_PROCTORING; empty otherwise. */
     Optional<LiveExam> liveExam(UUID examId);
 
+    /** PRD PRV-2: days evidence is kept after results release (30..180). */
+    Optional<Integer> evidenceRetentionDays(UUID examId);
+
     /** Every candidate of the exam with their attempt, if started (PRD LIV-2 grid). */
     List<RosterEntry> roster(UUID examId);
 

@@ -3,6 +3,7 @@ package com.examplatform.identity.application;
 import com.examplatform.identity.api.AccommodationDefaults;
 import com.examplatform.identity.api.CohortFacade;
 import com.examplatform.identity.api.IdentityFacade;
+import com.examplatform.identity.api.UserProfile;
 import com.examplatform.identity.api.UserSummary;
 import com.examplatform.identity.persistence.IdentityQueries;
 import java.util.Collection;
@@ -40,6 +41,13 @@ class IdentityFacadeService implements IdentityFacade, CohortFacade {
         return queries.usersByIds(List.of(userId)).stream()
                 .findFirst()
                 .map(row -> new AccommodationDefaults(row.defaultExtraTimePct(), row.defaultAccessibilityMode()));
+    }
+
+    @Override
+    public Optional<UserProfile> profile(UUID userId) {
+        return queries.usersByIds(List.of(userId)).stream().findFirst()
+                .map(r -> new UserProfile(r.id(), r.email(), r.fullName(), r.externalId(), r.role(), r.status(),
+                        r.defaultExtraTimePct(), r.defaultAccessibilityMode(), r.createdAt()));
     }
 
     @Override

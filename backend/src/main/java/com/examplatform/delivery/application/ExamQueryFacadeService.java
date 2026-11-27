@@ -53,6 +53,11 @@ class ExamQueryFacadeService implements ExamQueryFacade {
     }
 
     @Override
+    public Optional<Integer> evidenceRetentionDays(UUID examId) {
+        return exams.findById(examId).map(Exam::evidenceRetentionDays);
+    }
+
+    @Override
     public Optional<LiveExam> liveExam(UUID examId) {
         return roster.liveExams(null, examId).stream().findFirst().map(ExamQueryFacadeService::live);
     }

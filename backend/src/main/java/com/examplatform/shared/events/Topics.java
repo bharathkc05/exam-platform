@@ -21,6 +21,9 @@ public final class Topics {
     /** Audit entries; single partition for the global hash chain (AD-11). Key: aggregateId. */
     public static final String AUDIT_TRAIL = "audit.trail.immutable";
 
+    /** DPDP export/erasure requests between identity and proctoring (PRD PRV-3, AD-23). Key: userId. */
+    public static final String PRIVACY_ERASURE = "identity.privacy.erasure";
+
     private Topics() {
     }
 }

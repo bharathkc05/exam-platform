@@ -5,6 +5,7 @@ import io.minio.Http;
 import io.minio.ListObjectsArgs;
 import io.minio.MinioClient;
 import io.minio.PostPolicy;
+import io.minio.PutObjectArgs;
 import io.minio.RemoveObjectsArgs;
 import io.minio.Result;
 import io.minio.StatObjectArgs;
@@ -106,6 +107,19 @@ public class ObjectStorage {
             throw new ObjectStorageException("HEAD failed for " + bucket, e);
         } catch (MinioException e) {
             throw new ObjectStorageException("HEAD failed for " + bucket, e);
+        }
+    }
+
+    /**
+     * Writes a small server-generated object (e.g. a DPDP export, PRD PRV-3) through the internal endpoint. Never used
+     * for candidate uploads, which go straight to storage with presigned POST policies (EVD-1).
+     */
+    public void put(String bucket, String key, byte[] content, String contentType) {
+        try {
+            internal.putObject(PutObjectArgs.builder().bucket(bucket).object(key).data(content, content.length)
+                    .contentType(contentType).build());
+        } catch (MinioException e) {
+            throw new ObjectStorageException("PUT failed for " + bucket, e);
         }
     }
 

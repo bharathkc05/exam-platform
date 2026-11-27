@@ -41,7 +41,8 @@ public class KafkaTopicsConfig {
                 topic(Topics.ATTEMPT_LIFECYCLE, 12, Duration.ofDays(7)),
                 topic(Topics.TELEMETRY_FLAGGED, 12, Duration.ofDays(7)),
                 topic(Topics.REVIEW_LIFECYCLE, 6, Duration.ofDays(30)),
-                topic(Topics.AUDIT_TRAIL, 1, Duration.ofDays(30)));
+                topic(Topics.AUDIT_TRAIL, 1, Duration.ofDays(30)),
+                topic(Topics.PRIVACY_ERASURE, 3, Duration.ofDays(30)));
     }
 
     private NewTopic topic(String name, int partitions, Duration retention) {

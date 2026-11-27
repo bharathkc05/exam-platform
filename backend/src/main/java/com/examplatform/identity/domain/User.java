@@ -232,6 +232,24 @@ public class User {
         touch(now);
     }
 
+    /**
+     * PRD PRV-3, USR-5: DPDP erasure. The row stays (attempts reference it) but every personal field is replaced, the
+     * account can no longer sign in and all sessions end.
+     */
+    public void anonymize(Instant now) {
+        requireNotAnonymized();
+        this.email = "erased-" + id + "@anonymized.invalid";
+        this.fullName = "Erased user";
+        this.externalId = null;
+        this.passwordHash = null;
+        this.status = UserStatus.ANONYMIZED;
+        this.defaultExtraTimePct = 0;
+        this.defaultAccessibilityMode = false;
+        resetLockout();
+        revokeSessions(now);
+        touch(now);
+    }
+
     /** True if an access token issued at {@code issuedAt} predates the latest session revocation. */
     public boolean revokes(Instant issuedAt) {
         return issuedAt.isBefore(tokensValidAfter);

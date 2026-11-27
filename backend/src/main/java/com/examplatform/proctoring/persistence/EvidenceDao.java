@@ -49,6 +49,21 @@ public class EvidenceDao {
                 .param("attempt", attemptId).query(EvidenceDao::row).list();
     }
 
+    /** Export view (PRD PRV-3): every evidence row of the attempt, purged ones included, without object keys. */
+    public record EvidenceListing(String kind, Instant uploadedAt, boolean purged) {
+    }
+
+    public List<EvidenceListing> forAttemptIncludingPurged(UUID attemptId) {
+        return jdbc.sql("""
+                        SELECT kind, uploaded_at, purged_at IS NOT NULL AS purged FROM proctoring.evidence_objects
+                         WHERE attempt_id = :attempt ORDER BY uploaded_at
+                        """)
+                .param("attempt", attemptId)
+                .query((rs, n) -> new EvidenceListing(rs.getString("kind"),
+                        rs.getObject("uploaded_at", OffsetDateTime.class).toInstant(), rs.getBoolean("purged")))
+                .list();
+    }
+
     private static final String SELECT =
             "SELECT id, attempt_id, exam_id, flag_id, kind, object_key, size_bytes, uploaded_at FROM proctoring.evidence_objects";
 

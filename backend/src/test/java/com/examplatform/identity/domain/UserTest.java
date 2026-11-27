@@ -145,4 +145,23 @@ class UserTest {
         assertThatThrownBy(() -> user.setAccommodationDefaults(101, false, clock.instant()))
                 .isInstanceOf(IdentityRuleViolation.class);
     }
+
+    @Test
+    @DisplayName("PRV-3 / USR-5: anonymization replaces every personal field, ends sessions and cannot be repeated or undone")
+    void anonymize() {
+        User user = activeUser();
+        Instant issued = clock.instant();
+        clock.advance(Duration.ofSeconds(1));
+        user.anonymize(clock.instant());
+
+        assertThat(user.status()).isEqualTo(UserStatus.ANONYMIZED);
+        assertThat(user.email()).isEqualTo("erased-" + user.id() + "@anonymized.invalid");
+        assertThat(user.fullName()).isEqualTo("Erased user");
+        assertThat(user.externalId()).isNull();
+        assertThat(user.passwordHash()).isNull();
+        assertThat(user.revokes(issued)).isTrue();
+        assertThat(user.canAttemptLogin(clock.instant())).isFalse();
+        assertThatThrownBy(() -> user.anonymize(clock.instant())).isInstanceOf(IdentityRuleViolation.class);
+        assertThatThrownBy(() -> user.updateProfile("Alice", null, clock.instant())).isInstanceOf(IdentityRuleViolation.class);
+    }
 }

@@ -13,4 +13,7 @@ public interface IdentityFacade {
 
     /** PRD USR-4: profile default accommodation that pre-fills per-exam accommodations. */
     Optional<AccommodationDefaults> accommodationDefaults(UUID userId);
+
+    /** PRD PRV-3 export: the user's own profile data. */
+    Optional<UserProfile> profile(UUID userId);
 }

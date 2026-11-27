@@ -33,6 +33,7 @@ Each decision below refines the mandate. They are binding.
 | AD-20 | POOL slots are filled by **bipartite matching** (Kuhn augmenting paths) over each pool's candidates in seeded-shuffle order, keyed by question **lineage**, with FIXED lineages excluded. The same check decides pool sufficiency at save and freeze. A paper gives at most 500 questions per attempt. | Greedy sampling can fail on overlapping pools even when a repeat-free assignment exists (PRD SNP-1, F2). Matching is exact, deterministic for a seed, and still random-looking. |
 | AD-21 | **Proctoring capabilities are enabled by an allow-list** (`app.platform.enabled-capabilities`, default LOCKDOWN, SCREEN_SHARE_REQUIRED, WEBCAM_REQUIRED, LIVE_PROCTORING) instead of a single platform phase. The agreed delivery path ships live proctoring (P4) before AI proctoring (P2), which a phase ordering cannot express; exams asking for a capability that is not enabled are rejected with `"X is not enabled on this platform"`. The flag catalog keeps its own phase tag (`app.platform.phase`) for client-reportable codes. |
 | AD-22 | **"Capture now" is taken from the proctor's live view** (approved with live proctoring 2). The proctor's browser grabs the current webcam and screen frames it already receives (high simulcast layer), uploads them with presigned POST policies straight to MinIO (`evidence/{examId}/{attemptId}/capture-{id}-{webcam|screen}.jpg`, JPEG ≤ 500 KB, 60 s), then registers the keys; the server HEADs each object before inserting `MANUAL_CAPTURE` evidence. Instant, independent of the candidate's browser (which cannot interfere), and evidence still never transits the app server (EVD-1). Resolution is capped by the live layer (~480p webcam, ≤1080p screen). |
+| AD-23 | **DPDP requests are orchestrated by proctoring** (approved with the privacy milestone). Identity owns `privacy_requests` and the SLA but may not call delivery or proctoring (cycle). It publishes `PrivacyRequestEvent` REQUESTED on `identity.privacy.erasure` (exports too); one consumer, `proctoring-erasure`, which may read delivery and identity, defers an erasure while any result is unsettled (unreleased, under review) or a review case is open, otherwise deletes every `evidence/{examId}/{attemptId}/` prefix of the user and redacts their raised-hand texts, or builds the export JSON into the reports bucket; it reports DEFERRED or COMPLETED on the same topic. `identity-erasure-tracker` stores the outcome and, for a completed erasure, anonymizes the user in the same transaction. Deferred requests are re-published hourly. No delivery or execution consumer is needed until those modules hold erasable personal data beyond evidence. |
 
 ---
 
@@ -303,7 +304,7 @@ Each module also gets an `@ApplicationModuleTest` slice that boots only that mod
 | | | `execution-verdict-notifier` → execution | Push verdict to candidate |
 | `code.similarity.detected` | execution | `proctoring-similarity` → proctoring | Raise CODE_SIMILARITY flags on both attempts |
 | `audit.trail.immutable` | all (outbox) | `audit-writer` → audit | Append hash-chained audit rows |
-| `identity.privacy.erasure` | identity, all | `*-erasure` → each module; `identity-erasure-tracker` → identity | Each module erases its data and publishes MODULE_COMPLETED |
+| `identity.privacy.erasure` | identity, proctoring | `proctoring-erasure` → proctoring; `identity-erasure-tracker` → identity | AD-23: REQUESTED (identity) → DEFERRED or COMPLETED (proctoring); covers EXPORT and ERASURE |
 
 ---
 
@@ -1801,7 +1802,7 @@ Broker defaults: `auto.create.topics.enable=false`, `min.insync.replicas=2` (pro
 | `code.evaluation.completed` | attemptId | 6 | 7 d | execution (outbox) | delivery-code-grading (2), execution-verdict-notifier (2) | `final` flag distinguishes interim vs scored |
 | `code.similarity.detected` | examId | 3 | 30 d | execution (outbox) | proctoring-similarity (1) | One event per pair |
 | `audit.trail.immutable` | aggregateId | 1 | 30 d | all modules (outbox) | audit-writer (1) | Single partition for total order (AD-11). PostgreSQL holds the permanent copy. |
-| `identity.privacy.erasure` | userId | 3 | 30 d | identity, then each module (outbox) | identity-erasure-tracker (1), delivery-erasure, proctoring-erasure, execution-erasure (1 each) | REQUESTED → MODULE_COMPLETED per module |
+| `identity.privacy.erasure` | userId | 3 | 30 d | identity and proctoring (outbox) | identity-erasure-tracker (1), proctoring-erasure (1) | `PrivacyRequestEvent` REQUESTED → DEFERRED/COMPLETED (AD-23) |
 
 Message format: JSON `EventEnvelope`. Header `type` carries the event type and `schemaVersion` is an integer. W3C `traceparent` is propagated. Evolution rule: only additive fields within a version, and consumers ignore unknown fields. A breaking change means a new type name with dual-publish for one release.
 
@@ -1832,8 +1833,9 @@ Effective Judge0 concurrency = `min(Σ consumer threads, semaphore permits)`, wh
 | POST `/api/admin/users` · PATCH `/api/admin/users/{id}` | ADMIN | Create / deactivate / role change (audited) |
 | POST `/api/admin/users/import?mode=validate\|commit\|commitValid` | ADMIN | Multipart CSV; validate returns row errors |
 | POST `/api/admin/cohorts` · PUT `/api/admin/cohorts/{id}/members` | ADMIN | |
-| POST `/api/me/privacy-requests` · GET `/api/me/privacy-requests` | STUDENT | EXPORT / ERASURE |
-| GET `/api/admin/privacy-requests` | ADMIN | SLA view |
+| POST `/api/me/privacy-requests` · GET `/api/me/privacy-requests` | STUDENT | `{kind: EXPORT\|ERASURE}`; one open request per kind (409); status, deferral reason, due date |
+| GET `/api/me/privacy-requests/{id}/download` | STUDENT (owner) | 5-minute presigned GET of the export JSON; audited (added in the privacy milestone) |
+| GET `/api/admin/privacy-requests` | ADMIN | SLA view: open requests by due date (overdue flag), then the latest completed |
 | GET `/api/admin/users?cursor=&limit=&role=&status=&q=` · GET `/api/admin/users/{id}` | ADMIN | Cursor-paginated list and detail (added M2) |
 | POST `/api/admin/users/{id}/action-links` | ADMIN | `{purpose: INVITE | PASSWORD_RESET}` → `{url, expiresAt}`; in-app link generation (PRD USR-2), token in the URL fragment (added M2) |
 | GET `/api/admin/cohorts` · GET `/api/admin/cohorts/{id}` | ADMIN | List with member counts; detail with members (added M2) |
@@ -2338,6 +2340,11 @@ Implementation notes (live proctoring 2):
 - **Alerts.** `proctoring-alerts` consumes `proctoring.telemetry.flagged` and pushes FLAG alerts for severity MEDIUM and above; `proctoring-live` pushes AUTO_RESUMED when delivery resumes a pause with reason `AUTO_RESUME` (LIV-4). Alerts never act on the attempt (invariant 6).
 - **Evidence.** `proctoring.evidence_objects` (V11) holds MANUAL_CAPTURE rows (AD-22). Reviewers list them per attempt and open each through a 5-minute presigned GET (`/api/evidence/{id}/url`, audited as EVIDENCE_VIEWED). `purge_after` is set by the retention purge in the privacy milestone.
 
+Implementation notes (privacy essentials):
+- **Retention (PRV-2, F27).** `proctoring-retention` turns RESULTS_RELEASED into `proctoring.exam_retention` (V13: release + `evidenceRetentionDays`, default 90) and sets `purge_after` on the exam's evidence rows. `RetentionPurgeJob` (`ProctoringJobs.retentionPurge`, 03:00 Asia/Kolkata, ShedLock) deletes each due attempt's `evidence/{examId}/{attemptId}/` prefix (captures and the baseline photo), marks its evidence rows purged and records `attempt_purges`; attempts with an OPEN/IN_REVIEW case wait, and the exam completes once none is left. Each run is audited as EVIDENCE_PURGED with counts only. MinIO keeps the 200-day backstop (AD-13).
+- **Export (PRV-3).** JSON at `reports/privacy-exports/{userId}/{requestId}.json`: profile, attempts with the candidate's result view (scores only when RELEASED), flags, evidence list (kind, time, purged; no keys or URLs) and proctor messages. No answers, keys or credentials. A bucket rule expires exports after 30 days; downloads are 5-minute links, audited.
+- **Erasure (PRV-3, USR-5).** `User.anonymize` replaces email (`erased-{id}@anonymized.invalid`), name and external ID, clears the password, sets ANONYMIZED and revokes sessions (refresh tokens and the `user:tva` cache). Attempts, scores and audit rows stay, keyed by the now anonymous user ID. Requests and outcomes are audited (PRIVACY_REQUESTED, PRIVACY_DEFERRED, PRIVACY_COMPLETED, USER_ANONYMIZED).
+
 Production deltas:
 - Judge0 runs on a dedicated VM (privileged workers never share a host with data stores).
 - Kafka runs 3 brokers. Managed PostgreSQL with PITR. MinIO runs as a 4-node erasure set with SSE-S3.
@@ -2359,7 +2366,8 @@ Production deltas:
 | SectionExpiryScheduler | delivery | every 2 s: `section_deadline_at <= now()` | Same pattern |
 | HeartbeatMonitor | proctoring | every 5 s | ShedLock |
 | ReviewClaimTimeout | proctoring | every 1 min | ShedLock |
-| RetentionPurgeJob | proctoring | daily 03:00 IST | ShedLock; deletes `evidence/{examId}/` prefix when all attempts past `purge_after` and no open cases |
+| RetentionPurgeJob | proctoring | daily 03:00 IST | ShedLock; per due exam deletes each attempt's `evidence/{examId}/{attemptId}/` prefix unless its review case is open (F27) |
+| Privacy deferred retry | identity | hourly | ShedLock; re-publishes DEFERRED requests (AD-23) |
 | PrivacyRequestJob | identity | every 5 min | ShedLock |
 | SimilarityScheduler | execution | on `exam.lifecycle` CLOSED | Per (exam, question, language) unique row |
 | PartitionMaintenanceJob | shared | daily 02:10 IST | ShedLock |
