@@ -4,17 +4,25 @@
  * cookie. Errors are RFC 9457 problem+json with a stable `code` and, on 409, the attempt's `currentState`.
  */
 
+/** One field-level problem of a VALIDATION_FAILED response, e.g. `payload.options[2].text`. */
+export interface FieldError {
+  field: string;
+  message: string;
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly currentState: string | undefined;
+  readonly errors: FieldError[];
 
-  constructor(status: number, code: string, detail: string, currentState?: string) {
+  constructor(status: number, code: string, detail: string, currentState?: string, errors: FieldError[] = []) {
     super(detail);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.currentState = currentState;
+    this.errors = errors;
   }
 
   /** Network failures, timeouts and 5xx are worth retrying; 4xx are not. */
@@ -83,15 +91,17 @@ async function toApiError(response: Response): Promise<ApiError> {
   let code = `HTTP_${response.status}`;
   let detail = response.statusText;
   let currentState: string | undefined;
+  let errors: FieldError[] = [];
   try {
-    const problem = (await response.json()) as { code?: string; detail?: string; currentState?: string };
+    const problem = (await response.json()) as { code?: string; detail?: string; currentState?: string; errors?: FieldError[] };
     code = problem.code ?? code;
     detail = problem.detail ?? detail;
     currentState = problem.currentState;
+    errors = Array.isArray(problem.errors) ? problem.errors : [];
   } catch {
     // not problem+json (e.g. a proxy error page)
   }
-  return new ApiError(response.status, code, detail, currentState);
+  return new ApiError(response.status, code, detail, currentState, errors);
 }
 
 async function send(path: string, options: RequestOptions): Promise<Response> {

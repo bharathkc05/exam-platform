@@ -117,3 +117,88 @@ export function Page({ children, header }: { children: ReactNode; header?: React
     </div>
   );
 }
+
+/** Shared input styling for forms. */
+export const INPUT = `block w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900
+  focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200 disabled:bg-slate-50 disabled:text-slate-500`;
+
+/** A labelled form control with an optional error message (announced to screen readers). */
+export function Field({ label, error, hint, children, className = '' }: {
+  label: string;
+  error?: string | null;
+  hint?: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  // Hint and error sit outside the <label> so they do not become part of the control's accessible name.
+  return (
+    <div className={`text-sm ${className}`}>
+      <label className="block">
+        <span className="mb-1 block font-medium text-slate-800">{label}</span>
+        {children}
+      </label>
+      {hint && !error ? <span className="mt-1 block text-xs text-slate-500">{hint}</span> : null}
+      {error ? <span role="alert" className="mt-1 block text-xs text-red-700">{error}</span> : null}
+    </div>
+  );
+}
+
+/** Modal dialog with a title bar, body and action row; Escape closes it. */
+export function Modal({ title, children, actions, onClose, wide = false }: {
+  title: string;
+  children: ReactNode;
+  actions?: ReactNode;
+  onClose: () => void;
+  wide?: boolean;
+}) {
+  return (
+    <div role="dialog" aria-modal="true" aria-label={title}
+      onKeyDown={(e) => e.key === 'Escape' && onClose()}
+      className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/60 p-4">
+      <div className={`flex max-h-[90vh] w-full flex-col rounded-md bg-white shadow-xl ${wide ? 'max-w-3xl' : 'max-w-md'}`}>
+        <header className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+          <h2 className="text-base font-semibold text-slate-900">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="text-xl leading-none text-slate-500 hover:text-slate-800">×</button>
+        </header>
+        <div className="overflow-y-auto px-6 py-4">{children}</div>
+        {actions ? <footer className="flex justify-end gap-2 border-t border-slate-200 px-6 py-3">{actions}</footer> : null}
+      </div>
+    </div>
+  );
+}
+
+/** A plain data table in the platform style: grey header row, row dividers, hover. */
+export function Table({ head, children }: { head: ReactNode[]; children: ReactNode }) {
+  return (
+    <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
+      <table className="min-w-full divide-y divide-slate-200 text-sm">
+        <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-600">
+          <tr>{head.map((h, i) => <th key={i} scope="col" className="px-4 py-3">{h}</th>)}</tr>
+        </thead>
+        <tbody className="divide-y divide-slate-100">{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+/** A confirmation step in the platform style (instead of the browser's native confirm). */
+export function ConfirmDialog({ title, body, confirmLabel, danger = false, onConfirm, onCancel, children }: {
+  title: string;
+  body: ReactNode;
+  confirmLabel: string;
+  danger?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <Modal title={title} onClose={onCancel}
+      actions={<>
+        <Button variant="secondary" onClick={onCancel}>Cancel</Button>
+        <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm}>{confirmLabel}</Button>
+      </>}>
+      <div className="text-sm text-slate-700">{body}</div>
+      {children}
+    </Modal>
+  );
+}
