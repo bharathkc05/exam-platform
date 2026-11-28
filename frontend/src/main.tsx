@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-router';
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router';
 import type { Role } from '@/lib/api/types';
 import { Page, Spinner } from '@/components/ui';
 import { AuditPage } from '@/features/admin/AuditPage';
@@ -15,6 +15,7 @@ import { PaperEditorPage } from '@/features/authoring/PaperEditorPage';
 import { PapersPage } from '@/features/authoring/PapersPage';
 import { QuestionEditorPage } from '@/features/authoring/QuestionEditorPage';
 import { LoginPage } from '@/features/auth/LoginPage';
+import { loginUrl } from '@/features/auth/redirect';
 import { useMe } from '@/features/auth/session';
 import { ExamPage } from '@/features/exam-runtime/ExamPage';
 import { CandidateDetailsPage } from '@/features/exams/details/CandidateDetailsPage';
@@ -39,6 +40,7 @@ const queryClient = new QueryClient({
 
 function RequireSignIn() {
   const me = useMe();
+  const location = useLocation();
   if (me.isPending) {
     return (
       <Page>
@@ -46,7 +48,7 @@ function RequireSignIn() {
       </Page>
     );
   }
-  return me.data ? <Outlet /> : <Navigate to="/login" replace />;
+  return me.data ? <Outlet /> : <Navigate to={loginUrl(location.pathname, location.search)} replace />;
 }
 
 /** UI-side role routing; the server enforces roles on every endpoint (PRD AUTH-4). */

@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate } from 'react-router';
+import { Navigate, useSearchParams } from 'react-router';
 import { Alert, Button, Card, Page } from '@/components/ui';
 import { ApiError } from '@/lib/api/client';
+import { safeNext } from './redirect';
 import { useLogin, useMe } from './session';
 
 export function LoginPage() {
@@ -9,9 +10,11 @@ export function LoginPage() {
   const login = useLogin();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [params] = useSearchParams();
 
   if (me.data) {
-    return <Navigate to="/" replace />;
+    // Back to the page that asked for the sign-in, e.g. a test's System Check link.
+    return <Navigate to={safeNext(params.get('next'))} replace />;
   }
 
   const submit = (event: FormEvent) => {
