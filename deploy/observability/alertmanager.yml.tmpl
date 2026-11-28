@@ -1,0 +1,25 @@
+# Rendered at container start by alertmanager-entrypoint.sh from the ALERT_* variables. The SMTP password comes
+# from the compose secret file, so it is never written into this config.
+global:
+  smtp_smarthost: "__ALERT_SMTP_SMARTHOST__"
+  smtp_from: "__ALERT_EMAIL_FROM__"
+  smtp_auth_username: "__ALERT_SMTP_USERNAME__"
+  smtp_auth_password_file: /run/secrets/alert_smtp_password
+  smtp_require_tls: true
+
+route:
+  receiver: ops-email
+  group_by: [alertname]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers: ['severity="page"']
+      receiver: ops-email
+      repeat_interval: 30m
+
+receivers:
+  - name: ops-email
+    email_configs:
+      - to: "__ALERT_EMAIL_TO__"
+        send_resolved: true

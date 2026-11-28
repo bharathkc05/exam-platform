@@ -56,6 +56,8 @@ spring:
     listener:
       # The offset is committed after the listener returns, i.e. after its DB transaction committed.
       ack-mode: record
+      # Continues the producer's trace from the traceparent header the outbox relay copies onto each record.
+      observation-enabled: true
     admin:
       fail-fast: false
       modify-topic-configs: false
@@ -84,6 +86,41 @@ management:
   observations:
     key-values:
       application: exam-platform
+  metrics:
+    tags:
+      application: exam-platform
+    distribution:
+      # Histogram buckets so Prometheus can compute the NFR-2 p95s across both replicas.
+      percentiles-histogram:
+        http.server.requests: true
+        exam.answer.save.latency: true
+        outbox.publish.latency: true
+      slo:
+        http.server.requests: 50ms,100ms,300ms,800ms,2s
+        exam.answer.save.latency: 50ms,100ms,300ms
+  # ARCHITECTURE §7.4: OpenTelemetry tracing. traceparent rides in outbox headers into Kafka, and consumers
+  # continue the trace (spring.kafka.listener.observation-enabled). Spans are exported over OTLP only where a
+  # collector exists (TRACING_EXPORT_ENABLED, observability profile); the trace context propagates regardless.
+  # Only the OTLP exporter is switched: Boot ties propagation itself to management.tracing.export.enabled.
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:0.1}
+    export:
+      otlp:
+        enabled: ${TRACING_EXPORT_ENABLED:false}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTLP_TRACING_ENDPOINT:http://localhost:4318/v1/traces}
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  logging:
+    export:
+      otlp:
+        enabled: false
 
 logging:
   level:

@@ -7,17 +7,21 @@ import com.examplatform.shared.events.EventEnvelope;
 import com.examplatform.shared.events.proctoring.FlagRaised;
 import com.examplatform.shared.ids.UuidV7;
 import com.examplatform.shared.outbox.ProcessedEventGuard;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * {@code proctoring-review-indexer} (ARCHITECTURE §2.5): stores server-sourced flags from other modules (DEVICE_CHANGE,
  * LATE_SYNC_REJECTED, ACCOUNT_DEACTIVATED; those arrive without a {@code flagId}) and recomputes the attempt's risk and
- * review case for every flag, then updates the live tiles (LIV-2).
+ * review case for every flag, then updates the live tiles (LIV-2). Each flag is counted once, after commit, in
+ * {@code proctoring.flags{code, source}} (PRD NFR-11: flag rate per code).
  */
 @Service
 public class FlagIndexer {
@@ -32,10 +36,12 @@ public class FlagIndexer {
     private final JsonMapper json;
     private final Clock clock;
     private final LiveService live;
+    private final MeterRegistry meters;
 
     FlagIndexer(ProcessedEventGuard guard, RiskFlagDao flags, RiskService risk, UuidV7 ids, JsonMapper json,
-                Clock clock, LiveService live) {
+                Clock clock, LiveService live, MeterRegistry meters) {
         this.live = live;
+        this.meters = meters;
         this.guard = guard;
         this.flags = flags;
         this.risk = risk;
@@ -64,5 +70,20 @@ public class FlagIndexer {
         }
         RiskScorer.Assessment assessment = risk.recompute(flag.attemptId(), flag.examId(), clock.instant());
         live.riskChanged(flag.examId(), flag.attemptId(), assessment.band().name(), flag.code(), flag.serverTime());
+        countAfterCommit(flag);
+    }
+
+    private void countAfterCommit(FlagRaised flag) {
+        String source = flag.source() == null ? "UNKNOWN" : flag.source();
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            meters.counter("proctoring.flags", "code", flag.code(), "source", source).increment();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                meters.counter("proctoring.flags", "code", flag.code(), "source", source).increment();
+            }
+        });
     }
 }

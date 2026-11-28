@@ -40,6 +40,9 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.springframework.boot:spring-boot-starter-websocket")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
+    // Tracing (ARCHITECTURE §7.4, approved in production readiness): Micrometer Tracing over OpenTelemetry with
+    // OTLP span export. Metrics stay on the Prometheus registry; OTLP metrics export is switched off in config.
+    implementation("org.springframework.boot:spring-boot-starter-opentelemetry")
     implementation("org.springframework.security:spring-security-oauth2-jose")
     implementation("org.flywaydb:flyway-database-postgresql")
     // Annotations only (@ApplicationModule, @NamedInterface). The event publication registry is deliberately absent (AD-18).

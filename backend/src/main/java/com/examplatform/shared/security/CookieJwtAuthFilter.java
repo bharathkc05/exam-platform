@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
+import org.slf4j.MDC;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
@@ -18,11 +19,13 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * Authenticates a request from the {@code access_token} cookie (ARCHITECTURE §6.4.2). Requests without a valid
  * token continue anonymously; protected endpoints then answer 401 with {@code TOKEN_EXPIRED} or
- * {@code UNAUTHENTICATED}, which tells the SPA whether to refresh.
+ * {@code UNAUTHENTICATED}, which tells the SPA whether to refresh. The authenticated user's ID goes into the
+ * logging MDC as {@code userId} for the rest of the request (PRD NFR-11).
  */
 class CookieJwtAuthFilter extends OncePerRequestFilter {
 
     static final String AUTH_ERROR_ATTRIBUTE = CookieJwtAuthFilter.class.getName() + ".error";
+    static final String MDC_USER_ID = "userId";
 
     private final JwtService jwtService;
     private final List<AccessTokenRevocationCheck> revocationChecks;
@@ -44,7 +47,11 @@ class CookieJwtAuthFilter extends OncePerRequestFilter {
                 case JwtService.Invalid invalid -> request.setAttribute(AUTH_ERROR_ATTRIBUTE, ErrorCodes.UNAUTHENTICATED);
             }
         }
-        chain.doFilter(request, response);
+        try {
+            chain.doFilter(request, response);
+        } finally {
+            MDC.remove(MDC_USER_ID);
+        }
     }
 
     private void authenticate(HttpServletRequest request, JwtService.Valid valid) {
@@ -60,6 +67,7 @@ class CookieJwtAuthFilter extends OncePerRequestFilter {
         SecurityContext context = contextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         contextHolder.setContext(context);
+        MDC.put(MDC_USER_ID, user.userId().toString());
     }
 
     private static String accessToken(HttpServletRequest request) {

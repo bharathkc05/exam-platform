@@ -1,16 +1,29 @@
-# Reverse proxy (ARCHITECTURE §6.5). Host headers are preserved so presigned URLs signed for the public
-# hosts validate (AD-13).
-exam.localhost {
-	tls internal
+# Reverse proxy (ARCHITECTURE §6.5). One file for dev and production: host names and the TLS mode come from the
+# environment. Dev defaults to *.localhost with Caddy's internal CA; production sets real domains and
+# CADDY_TLS=<ACME contact email> for publicly trusted certificates. Host headers are preserved so presigned URLs
+# signed for the public hosts validate (AD-13).
+{
+	metrics
+}
+
+# Prometheus scrape target (profile "observability"). Reachable only on the container networks: the port is never
+# published, unlike 80/443.
+:9180 {
+	metrics /metrics
+}
+
+{$APP_DOMAIN:exam.localhost} {
+	tls {$CADDY_TLS:internal}
 	encode zstd gzip
 
-	@internalPublic {
-		path /internal/*
-		not remote_ip private_ranges
+	# Server-to-server callbacks (LiveKit webhook) reach app:8080 directly on the backend network; the public edge
+	# never forwards /internal/*, whatever the client's address (ARCHITECTURE §6.5). A handle block, because a bare
+	# respond is ordered after handle and the SPA fallback would answer first.
+	handle /internal/* {
+		respond 404
 	}
-	respond @internalPublic 404
 
-	@api path /api/* /ws /ws/* /internal/*
+	@api path /api/* /ws /ws/*
 	handle @api {
 		reverse_proxy app:8080 {
 			lb_policy least_conn
@@ -29,17 +42,30 @@ exam.localhost {
 		X-Content-Type-Options nosniff
 		Referrer-Policy no-referrer
 		Permissions-Policy "camera=(self), microphone=(), display-capture=(self), window-management=(self), fullscreen=(self)"
-		Content-Security-Policy "default-src 'self'; connect-src 'self' https://files.exam.localhost wss://live.exam.localhost; img-src 'self' blob: https://files.exam.localhost; worker-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; connect-src 'self' https://{$FILES_DOMAIN:files.exam.localhost} wss://{$LIVE_DOMAIN:live.exam.localhost}; img-src 'self' blob: https://{$FILES_DOMAIN:files.exam.localhost}; worker-src 'self' blob:; script-src 'self' 'wasm-unsafe-eval'; frame-ancestors 'none'"
+		-Server
 	}
 }
 
-files.exam.localhost {
-	tls internal
+{$FILES_DOMAIN:files.exam.localhost} {
+	tls {$CADDY_TLS:internal}
 	reverse_proxy minio:9000
+	header -Server
 }
 
 # LiveKit signaling (PRD LIV-1/2, profile "live"); media flows over TCP 7881 / UDP directly to the SFU.
-live.exam.localhost {
-	tls internal
+{$LIVE_DOMAIN:live.exam.localhost} {
+	tls {$CADDY_TLS:internal}
 	reverse_proxy livekit:7880
+	header -Server
+}
+
+# Grafana (profile "observability"): exam-day dashboard, logs and traces, behind Grafana's own login.
+{$GRAFANA_DOMAIN:grafana.exam.localhost} {
+	tls {$CADDY_TLS:internal}
+	reverse_proxy grafana:3000
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
 }

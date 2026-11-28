@@ -1,6 +1,6 @@
-# P1 core topology (ARCHITECTURE §6.5). Judge0 (P3, profile "code"), LiveKit (P4, profile "live") and the
-# observability stack (M9, profile "observability") are added with the milestones that need them.
-# Secrets come from .env (generate with deploy/scripts/gen-dev-env.sh); nothing secret is committed.
+# Core topology (ARCHITECTURE §6.5). Profiles: "live" adds LiveKit, "observability" adds Prometheus, Alertmanager,
+# Grafana, Loki, Tempo, Alloy and exporters. Production layers deploy/compose.prod.yml on top (docs/RUNBOOK.md).
+# Secrets come from .env (deploy/scripts/gen-dev-env.sh or gen-prod-env.sh); nothing secret is committed.
 name: examplatform
 
 x-app-env: &app-env
@@ -13,28 +13,40 @@ x-app-env: &app-env
   DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
   REDIS_HOST: redis
   REDIS_PORT: "6379"
+  REDIS_PASSWORD: ${REDIS_PASSWORD:-}
   KAFKA_BOOTSTRAP_SERVERS: kafka:9092
   S3_INTERNAL_ENDPOINT: http://minio:9000
-  S3_PUBLIC_ENDPOINT: https://files.exam.localhost
+  S3_PUBLIC_ENDPOINT: https://${FILES_DOMAIN:-files.exam.localhost}
   S3_ACCESS_KEY: ${MINIO_APP_ACCESS_KEY}
   S3_SECRET_KEY: ${MINIO_APP_SECRET_KEY}
   S3_EVIDENCE_BUCKET: evidence
   S3_REPORTS_BUCKET: reports
   JWT_SIGNING_KEY_PEM: ${JWT_SIGNING_KEY_PEM}
-  APP_PUBLIC_ORIGIN: https://exam.localhost
-  APP_FILES_ORIGIN: https://files.exam.localhost
-  APP_LIVE_ORIGIN: wss://live.exam.localhost
-  LIVEKIT_PUBLIC_URL: wss://live.exam.localhost
+  APP_PUBLIC_ORIGIN: https://${APP_DOMAIN:-exam.localhost}
+  APP_FILES_ORIGIN: https://${FILES_DOMAIN:-files.exam.localhost}
+  APP_LIVE_ORIGIN: wss://${LIVE_DOMAIN:-live.exam.localhost}
+  LIVEKIT_PUBLIC_URL: wss://${LIVE_DOMAIN:-live.exam.localhost}
   LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
   LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
   APP_BOOTSTRAP_ADMIN_EMAIL: ${APP_BOOTSTRAP_ADMIN_EMAIL:-}
   APP_BOOTSTRAP_ADMIN_PASSWORD: ${APP_BOOTSTRAP_ADMIN_PASSWORD:-}
+  APP_GRIEVANCE_CONTACT: ${APP_GRIEVANCE_CONTACT:-the platform Grievance Officer via the help desk}
+  # ARCHITECTURE §7.4: spans go to Tempo when the observability profile runs (production enables it).
+  TRACING_EXPORT_ENABLED: ${TRACING_EXPORT_ENABLED:-false}
+  TRACING_SAMPLING_PROBABILITY: ${TRACING_SAMPLING_PROBABILITY:-0.1}
+  OTLP_TRACING_ENDPOINT: http://tempo:4318/v1/traces
   TZ: UTC
 
 services:
   proxy:
     image: caddy:2.10
     ports: ["80:80", "443:443"]
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-exam.localhost}
+      FILES_DOMAIN: ${FILES_DOMAIN:-files.exam.localhost}
+      LIVE_DOMAIN: ${LIVE_DOMAIN:-live.exam.localhost}
+      GRAFANA_DOMAIN: ${GRAFANA_DOMAIN:-grafana.exam.localhost}
+      CADDY_TLS: ${CADDY_TLS:-internal}
     volumes:
       - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./frontend/dist:/srv/spa:ro
@@ -95,6 +107,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD}
       DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD}
+      DB_MONITOR_PASSWORD: ${DB_MONITOR_PASSWORD:-}
       TZ: UTC
     command: ["postgres", "-c", "max_connections=200", "-c", "shared_buffers=1GB", "-c", "timezone=UTC"]
     volumes:
@@ -108,7 +121,11 @@ services:
 
   redis:
     image: redis:7.4
-    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "1gb", "--maxmemory-policy", "noeviction"]
+    # REDIS_PASSWORD is empty in dev (no auth) and set in production (gen-prod-env.sh).
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "1gb",
+              "--maxmemory-policy", "noeviction", "--requirepass", "${REDIS_PASSWORD:-}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:-}
     volumes: [redis-data:/data]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -168,6 +185,127 @@ services:
     volumes: [./deploy/minio:/init:ro]
     networks: [backend]
 
+  # ---------------------------------------------------------------------------------------------------------------
+  # Observability (profile "observability", PRD NFR-11, ARCHITECTURE §7.4). Grafana is served by the proxy at
+  # GRAFANA_DOMAIN; nothing else here publishes a port.
+  prometheus:
+    image: prom/prometheus:v3.15.1
+    profiles: ["observability"]
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus",
+              "--storage.tsdb.retention.time=30d"]
+    volumes:
+      - ./deploy/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    networks: [backend, public]     # public: scrapes the proxy's metrics listener
+
+  alertmanager:
+    image: prom/alertmanager:v0.34.2
+    profiles: ["observability"]
+    entrypoint: ["/bin/sh", "/etc/alertmanager/alertmanager-entrypoint.sh"]
+    environment:
+      ALERT_SMTP_SMARTHOST: ${ALERT_SMTP_SMARTHOST:-localhost:587}
+      ALERT_SMTP_USERNAME: ${ALERT_SMTP_USERNAME:-}
+      ALERT_EMAIL_FROM: ${ALERT_EMAIL_FROM:-alerts@localhost}
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-ops@localhost}
+    secrets: [alert_smtp_password]
+    volumes:
+      - ./deploy/observability/alertmanager.yml.tmpl:/etc/alertmanager/alertmanager.yml.tmpl:ro
+      - ./deploy/observability/alertmanager-entrypoint.sh:/etc/alertmanager/alertmanager-entrypoint.sh:ro
+      - alertmanager-data:/alertmanager
+    networks: [backend, egress]     # egress: reaches the SMTP relay
+
+  grafana:
+    image: grafana/grafana:13.2.5
+    profiles: ["observability"]
+    environment:
+      GF_SERVER_ROOT_URL: https://${GRAFANA_DOMAIN:-grafana.exam.localhost}
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_SECURITY_COOKIE_SAMESITE: strict
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - ./deploy/observability/grafana:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    networks: [backend]
+
+  loki:
+    image: grafana/loki:3.6.19
+    profiles: ["observability"]
+    command: ["-config.file=/etc/loki/loki.yml"]
+    volumes:
+      - ./deploy/observability/loki.yml:/etc/loki/loki.yml:ro
+      - loki-data:/loki
+    networks: [backend]
+
+  tempo-init:
+    # Tempo runs as UID 10001 and a fresh named volume is root-owned. The Tempo image has no shell or chown, so this
+    # one-shot step reuses the already pinned postgres image.
+    image: postgres:16
+    profiles: ["observability"]
+    user: root
+    entrypoint: ["chown", "-R", "10001:10001", "/var/tempo"]
+    volumes: [tempo-data:/var/tempo]
+    network_mode: none
+
+  tempo:
+    image: grafana/tempo:2.10.10
+    profiles: ["observability"]
+    command: ["-config.file=/etc/tempo/tempo.yml"]
+    depends_on:
+      tempo-init: { condition: service_completed_successfully }
+    volumes:
+      - ./deploy/observability/tempo.yml:/etc/tempo/tempo.yml:ro
+      - tempo-data:/var/tempo
+    networks: [backend]
+
+  alloy:
+    # Reads container logs through the Docker API (see docs/SECURITY-REVIEW.md for the socket trade-off).
+    image: grafana/alloy:v1.21.3
+    profiles: ["observability"]
+    command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    volumes:
+      - ./deploy/observability/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy-data:/var/lib/alloy/data
+    networks: [backend]
+
+  node-exporter:
+    image: prom/node-exporter:v1.12.1
+    profiles: ["observability"]
+    command: ["--path.rootfs=/host", "--collector.textfile.directory=/textfile"]
+    pid: host
+    volumes:
+      - /:/host:ro
+      # Written by deploy/scripts/backup.sh: exam_backup_last_success_timestamp_seconds{kind}.
+      - ${BACKUP_DIR:-./backups}/metrics:/textfile:ro
+    networks: [backend]
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.20.1
+    profiles: ["observability"]
+    environment:
+      DATA_SOURCE_URI: postgres:5432/exam?sslmode=disable
+      DATA_SOURCE_USER: exam_monitor
+      DATA_SOURCE_PASS: ${DB_MONITOR_PASSWORD:-}
+    command: ["--collector.stat_archiver"]
+    networks: [backend]
+
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.95.0
+    profiles: ["observability"]
+    environment:
+      REDIS_ADDR: redis://redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    networks: [backend]
+
 networks:
   public: {}
   backend:
@@ -180,3 +318,13 @@ volumes:
   redis-data: {}
   kafka-data: {}
   minio-data: {}
+  prometheus-data: {}
+  alertmanager-data: {}
+  grafana-data: {}
+  loki-data: {}
+  tempo-data: {}
+  alloy-data: {}
+
+secrets:
+  alert_smtp_password:
+    environment: ALERT_SMTP_PASSWORD

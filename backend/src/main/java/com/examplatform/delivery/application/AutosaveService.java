@@ -16,6 +16,7 @@ import com.examplatform.shared.web.ApiException;
 import com.examplatform.shared.web.ErrorCodes;
 import com.examplatform.shared.web.RequestOrigin;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
@@ -59,8 +60,25 @@ public class AutosaveService {
         this.clock = clock;
     }
 
+    /** PRD SAV-1..5. Timed as {@code exam.answer.save.latency{outcome}} (NFR-2: ack p95 ≤ 300 ms). */
     public AttemptViews.SaveAck save(CurrentUser user, UUID attemptId, String itemKey, long clientSeq,
                                      AnswerPayload payload, RequestOrigin origin) {
+        Timer.Sample sample = Timer.start(meters);
+        String outcome = "error";
+        try {
+            AttemptViews.SaveAck ack = doSave(user, attemptId, itemKey, clientSeq, payload, origin);
+            outcome = "acked";
+            return ack;
+        } catch (ApiException e) {
+            outcome = "rejected";
+            throw e;
+        } finally {
+            sample.stop(meters.timer("exam.answer.save.latency", "outcome", outcome));
+        }
+    }
+
+    private AttemptViews.SaveAck doSave(CurrentUser user, UUID attemptId, String itemKey, long clientSeq,
+                                        AnswerPayload payload, RequestOrigin origin) {
         if (clientSeq < 1) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ErrorCodes.INVALID_ANSWER, "clientSeq must be positive");
         }

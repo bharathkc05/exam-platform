@@ -1,0 +1,141 @@
+# Exam-day alerts (PRD NFR-1..5, NFR-11). Severity "page" needs a human now (an exam may be affected);
+# "warn" needs attention within the hour. Thresholds follow NFR-2 and the failure matrix (ARCHITECTURE §7.3).
+# Each alert names the runbook section to follow (docs/RUNBOOK.md).
+groups:
+  - name: app
+    rules:
+      # A stopped replica disappears from Docker DNS (AppReplicasMissing fires); this one catches a replica that is
+      # running but no longer answers (hung JVM, exhausted threads).
+      - alert: AppReplicaDown
+        expr: up{job="app"} == 0
+        for: 1m
+        labels: { severity: page }
+        annotations:
+          summary: "App replica {{ $labels.instance }} is running but not answering"
+          description: "Clients reconnect to the other replica (F7). Restart it; one replica alone has no headroom (NFR-1). Runbook: App replica down."
+      - alert: AppReplicasMissing
+        expr: count(up{job="app"} == 1) < 2 or absent(up{job="app"} == 1)
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: "Fewer than 2 app replicas are serving"
+          description: "Runbook: App replica down."
+      - alert: SaveLatencyHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(exam_answer_save_latency_seconds_bucket{outcome="acked"}[5m]))) > 0.3
+          and on() sum(rate(exam_answer_save_latency_seconds_count[5m])) > 0.2
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "Answer save p95 is {{ $value | humanizeDuration }} (NFR-2 target 300 ms)"
+          description: "Runbook: Slow saves."
+      - alert: ServerErrors
+        expr: |
+          sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+            / sum(rate(http_server_requests_seconds_count[5m])) > 0.01
+          and on() sum(rate(http_server_requests_seconds_count[5m])) > 1
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "More than 1% of API requests fail with 5xx"
+          description: "Find the failing requests in Grafana Explore (Loki, level=ERROR) and follow the trace. Runbook: Server errors."
+      - alert: HeartbeatLostSpike
+        expr: sum(increase(proctoring_flags_total{code="HEARTBEAT_LOST"}[5m])) > 10
+        for: 1m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $value }} HEARTBEAT_LOST flags in 5 minutes"
+          description: "Many candidates lost heartbeats at once. This is usually infrastructure (proxy, Redis, WebSocket), not cheating; tell reviewers before they act on these flags (FLG-4). Runbook: Heartbeat-lost spike."
+      - alert: SnapshotFailures
+        expr: max(snapshot_job_progress{kind="failed"}) > 0
+        for: 1m
+        labels: { severity: warn }
+        annotations:
+          summary: "{{ $value }} candidate paper snapshots failed"
+          description: "The examiner retries from the exam's snapshot status (SNP-3). Runbook: Snapshot failures."
+      - alert: JvmHeapHigh
+        expr: sum by (instance) (jvm_memory_used_bytes{area="heap"}) / sum by (instance) (jvm_memory_max_bytes{area="heap"}) > 0.9
+        for: 10m
+        labels: { severity: warn }
+        annotations:
+          summary: "Heap above 90% on {{ $labels.instance }}"
+      - alert: DbPoolSaturated
+        expr: max by (instance) (hikaricp_connections_pending) > 5
+        for: 2m
+        labels: { severity: warn }
+        annotations:
+          summary: "Requests are waiting for database connections on {{ $labels.instance }}"
+
+  - name: messaging
+    rules:
+      - alert: OutboxBacklog
+        expr: max(outbox_backlog) > 500
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $value }} events waiting in the outbox"
+          description: "Exam taking continues, but grading, audit, alerts and reviews are delayed. Usually Kafka is down (ARCHITECTURE §7.3); events drain in order once it is back. Runbook: Kafka down."
+      - alert: ConsumerLag
+        # client_id is consumer-<group>-<n>; the group is what an operator recognizes. Idle partitions report NaN.
+        expr: |
+          max by (group) (label_replace(kafka_consumer_fetch_manager_records_lag_max >= 0,
+                                        "group", "$1", "client_id", "consumer-(.+)-[0-9]+")) > 1000
+        for: 5m
+        labels: { severity: warn }
+        annotations:
+          summary: "Kafka consumer group {{ $labels.group }} is {{ $value }} records behind"
+
+  - name: infrastructure
+    rules:
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 30s
+        labels: { severity: page }
+        annotations:
+          summary: "PostgreSQL is unreachable"
+          description: "Saves fail and browsers buffer answers locally (ARCHITECTURE §7.3). Runbook: PostgreSQL down."
+      - alert: PostgresConnectionsHigh
+        expr: sum(pg_stat_activity_count) / max(pg_settings_max_connections) > 0.8
+        for: 5m
+        labels: { severity: warn }
+        annotations:
+          summary: "PostgreSQL connections above 80% of max_connections"
+      - alert: WalArchivingFailing
+        expr: increase(pg_stat_archiver_failed_count[15m]) > 0
+        labels: { severity: page }
+        annotations:
+          summary: "PostgreSQL cannot archive WAL"
+          description: "Point-in-time recovery is at risk and pg_wal grows until the disk is full. Runbook: Backups."
+      - alert: RedisDown
+        expr: redis_up == 0
+        for: 30s
+        labels: { severity: page }
+        annotations:
+          summary: "Redis is unreachable"
+          description: "Degraded mode: locks and snapshots fall back to PostgreSQL (F8). Runbook: Redis down."
+      - alert: RedisMemoryHigh
+        expr: redis_memory_used_bytes / redis_memory_max_bytes > 0.8 and redis_memory_max_bytes > 0
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "Redis memory above 80% of maxmemory"
+          description: "With noeviction, Redis writes fail once it is full."
+      - alert: DiskSpaceLow
+        expr: node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|nsfs"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|nsfs"} < 0.15
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "Less than 15% disk left on {{ $labels.mountpoint }}"
+      - alert: BackupStale
+        expr: time() - max by (kind) (exam_backup_last_success_timestamp_seconds) > 26 * 3600
+        labels: { severity: page }
+        annotations:
+          summary: "No successful {{ $labels.kind }} backup for over 26 hours"
+          description: "Runbook: Backups."
+      - alert: BackupNeverRan
+        expr: absent(exam_backup_last_success_timestamp_seconds{kind="postgres-base"})
+        for: 26h
+        labels: { severity: warn }
+        annotations:
+          summary: "No backup has ever reported success; is the backup timer installed?"
+          description: "Runbook: Backups."

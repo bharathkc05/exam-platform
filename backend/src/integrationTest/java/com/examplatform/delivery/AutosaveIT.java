@@ -5,6 +5,7 @@ import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,10 +13,13 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 
 /** PRD SAV-1, SAV-4..7, ATT-3, ATT-5, F17, F18, F20 and P1 acceptance criteria 3-4. */
 class AutosaveIT extends AttemptItSupport {
+
+    @Autowired MeterRegistry meters;
 
     private static Map<String, Object> choice(String optionId) {
         return Map.of("kind", "CHOICE", "optionIds", List.of(optionId));
@@ -37,6 +41,7 @@ class AutosaveIT extends AttemptItSupport {
         Candidate c = exam.candidate();
         UUID attempt = started(exam, c);
         String item = firstItem(attempt, c, 1).get("itemKey").asString();
+        long timedBefore = meters.timer("exam.answer.save.latency", "outcome", "acked").count();
 
         save(attempt, c, item, 3, tf(true)).andExpect(status().isOk()).andExpect(jsonPath("$.ackedSeq").value(3));
         save(attempt, c, item, 1, tf(false)).andExpect(status().isOk()).andExpect(jsonPath("$.ackedSeq").value(3));
@@ -48,6 +53,8 @@ class AutosaveIT extends AttemptItSupport {
         assertThat(answer.get("payload").get("value").asBoolean()).isTrue();
         assertThat(answer.get("answered").asBoolean()).isTrue();
         assertThat(count("SELECT count(*) FROM delivery.answer_revisions WHERE attempt_id = :id", attempt)).isEqualTo(1);
+        // NFR-11: every acked save is timed for the NFR-2 p95 dashboard.
+        assertThat(meters.timer("exam.answer.save.latency", "outcome", "acked").count() - timedBefore).isEqualTo(4);
     }
 
     @Test

@@ -1,0 +1,20 @@
+# Tempo, monolithic on local disk (profile "observability"). Receives OTLP/HTTP spans from the app; keeps 7 days.
+stream_over_http_enabled: true
+server:
+  http_listen_port: 3200
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        http:
+          endpoint: 0.0.0.0:4318
+storage:
+  trace:
+    backend: local
+    local: { path: /var/tempo/blocks }
+    wal: { path: /var/tempo/wal }
+compactor:
+  compaction:
+    block_retention: 168h
+usage_report:
+  reporting_enabled: false

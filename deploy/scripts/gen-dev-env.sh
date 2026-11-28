@@ -33,6 +33,11 @@ S3_PUBLIC_ENDPOINT=http://localhost:9000
 POSTGRES_SUPERUSER_PASSWORD=$(secret)
 DB_OWNER_PASSWORD=$(secret)
 DB_APP_PASSWORD=$(secret)
+# Observability profile: read-only exporter role and the Grafana admin login (https://grafana.exam.localhost).
+DB_MONITOR_PASSWORD=$(secret)
+GRAFANA_ADMIN_PASSWORD=$(secret)
+# Alertmanager SMTP password (compose secret); empty in dev, where alerts are only viewed in Grafana.
+ALERT_SMTP_PASSWORD=
 MINIO_ROOT_USER=minio-root
 MINIO_ROOT_PASSWORD=$(secret)
 MINIO_APP_ACCESS_KEY=exam-app

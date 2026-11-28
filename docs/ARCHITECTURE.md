@@ -34,6 +34,7 @@ Each decision below refines the mandate. They are binding.
 | AD-21 | **Proctoring capabilities are enabled by an allow-list** (`app.platform.enabled-capabilities`, default LOCKDOWN, SCREEN_SHARE_REQUIRED, WEBCAM_REQUIRED, LIVE_PROCTORING) instead of a single platform phase. The agreed delivery path ships live proctoring (P4) before AI proctoring (P2), which a phase ordering cannot express; exams asking for a capability that is not enabled are rejected with `"X is not enabled on this platform"`. The flag catalog keeps its own phase tag (`app.platform.phase`) for client-reportable codes. |
 | AD-22 | **"Capture now" is taken from the proctor's live view** (approved with live proctoring 2). The proctor's browser grabs the current webcam and screen frames it already receives (high simulcast layer), uploads them with presigned POST policies straight to MinIO (`evidence/{examId}/{attemptId}/capture-{id}-{webcam|screen}.jpg`, JPEG ≤ 500 KB, 60 s), then registers the keys; the server HEADs each object before inserting `MANUAL_CAPTURE` evidence. Instant, independent of the candidate's browser (which cannot interfere), and evidence still never transits the app server (EVD-1). Resolution is capped by the live layer (~480p webcam, ≤1080p screen). |
 | AD-23 | **DPDP requests are orchestrated by proctoring** (approved with the privacy milestone). Identity owns `privacy_requests` and the SLA but may not call delivery or proctoring (cycle). It publishes `PrivacyRequestEvent` REQUESTED on `identity.privacy.erasure` (exports too); one consumer, `proctoring-erasure`, which may read delivery and identity, defers an erasure while any result is unsettled (unreleased, under review) or a review case is open, otherwise deletes every `evidence/{examId}/{attemptId}/` prefix of the user and redacts their raised-hand texts, or builds the export JSON into the reports bucket; it reports DEFERRED or COMPLETED on the same topic. `identity-erasure-tracker` stores the outcome and, for a completed erasure, anonymizes the user in the same transaction. Deferred requests are re-published hourly. No delivery or execution consumer is needed until those modules hold erasable personal data beyond evidence. |
+| AD-25 | **Observability is Prometheus + Alertmanager + Grafana + Loki + Tempo + Alloy** (profile `observability`), with tracing through Spring Boot's OpenTelemetry starter (approved in production readiness). Traces cross the outbox: `OutboxWriter` stamps the current span's W3C `traceparent` (sampled or not) into the envelope and record headers, and Kafka listener observation continues it. The OTLP exporter is switched separately from propagation, which Boot ties to `management.tracing.export.enabled`. Grafana is reachable only through Caddy with its own login; nothing else publishes a port. | One request can be followed from HTTP through every consumer effect (§7.4), and the exam-day dashboard and alerts cover NFR-11 without a SaaS dependency. |
 
 ---
 
@@ -2257,13 +2258,13 @@ live.exam.localhost {
 }
 ```
 
-`/internal/*` is reachable only from the backend network in production. Caddy blocks `/internal/*` from public clients via a `remote_ip` matcher, and the LiveKit webhook hits `app:8080` directly.
+`/internal/*` is reachable only from the backend network. Caddy answers 404 for `/internal/*` whatever the client address, and the LiveKit webhook calls `app:8080` directly. (A `remote_ip private_ranges` matcher was used until production readiness; behind a NAT or load balancer every client looks private.) The repository Caddyfile takes its host names and TLS mode from the environment (`APP_DOMAIN`, `FILES_DOMAIN`, `LIVE_DOMAIN`, `GRAFANA_DOMAIN`, `CADDY_TLS`), so the same file serves dev (`*.localhost`, internal CA) and production (ACME). The sketch above predates that.
 
 Compose profiles:
 - `docker compose up` runs the P1 core.
 - `--profile code` adds Judge0 (P3).
 - `--profile live` adds LiveKit (P4).
-- `--profile observability` adds metrics.
+- `--profile observability` adds metrics, alerts, logs and traces (AD-25; pinned images in the repository `docker-compose.yml`, not the `latest` tags sketched above). Grafana is served through Caddy, never on a published port.
 
 Implementation notes (M4):
 - Capabilities of a later phase than `app.platform.phase` (default `P1`) are rejected when an exam is configured, so an exam never promises AI or live proctoring before it exists. Superseded by the capability allow-list (AD-21) in live proctoring 1.
@@ -2351,6 +2352,12 @@ Implementation notes (M9 hardening):
 - **Login limit.** `login:ip` is a burst of 100, then 60 per minute: a 300-candidate cohort behind one campus NAT signs in within about 4 minutes. The per-email lockout (5 per 15 min) still stops guessing (§6.4).
 - **Audit verification.** `ChainVerifier` verifies up to the head read at the start, in one REPEATABLE READ snapshot, so rows the writer appends meanwhile are not reported as a break.
 - **Load and chaos tests.** `load-tests/` (k6 1.8.3 from Docker) seeds an exam through the public APIs and drives it through Caddy and both replicas with the browser protocol (cookies, CSRF, STOMP heartbeats). `autosave-steady.js` is P1 acceptance 14, and measures proctor push latency across replicas (acceptance 18). `deploy/scripts/chaos.sh` kills a replica, restarts Redis and stops Kafka during a run (F7, F8, acceptance 17). Results are in `docs/P1-ACCEPTANCE.md`.
+
+Implementation notes (production readiness):
+- **Meters (§7.4, NFR-11).** Added `exam.answer.save.latency{outcome}` (histogram), `exam.attempts.active{state}` and `snapshot.job.progress{kind}` (`DeliveryMetrics`, read on scrape and cached for 10 s, the same value on every node, so dashboards use `max`), `proctoring.flags{code,source}` (counted once by the review indexer after commit) and `ws.sessions`. HTTP and outbox latency publish histogram buckets. Kafka consumer lag comes from the Kafka client metrics (`kafka_consumer_fetch_manager_records_lag_max`, the group derived from `client_id`). `judge0.*` waits for P3.
+- **Log correlation.** MDC carries `requestId`, `traceId`/`spanId` (Micrometer Tracing), `userId` (after authentication), `attemptId`/`examId` (from the request path, UUIDs only) and, in Kafka listeners, `eventId` and `messageKey`. The docker profile logs ECS JSON; Alloy turns those IDs into Loki structured metadata, not labels.
+- **Tracing (AD-25).** Sampling defaults to 10 % (`TRACING_SAMPLING_PROBABILITY`). Unsampled requests still propagate `traceparent` (flags `00`), so the consumers make the same decision. Spans are exported to Tempo only with `TRACING_EXPORT_ENABLED=true`; production sets it.
+- **Alerts.** `deploy/observability/alerts.yml` covers replicas, save p95 (NFR-2), 5xx rate, HEARTBEAT_LOST bursts, snapshot failures, outbox backlog, consumer lag, PostgreSQL/Redis health and capacity, WAL archiving, disk and backup age. Alertmanager e-mails through the SMTP relay; the password is a compose secret. Each alert names its section in `docs/RUNBOOK.md`.
 
 Production deltas:
 - Judge0 runs on a dedicated VM (privileged workers never share a host with data stores).
