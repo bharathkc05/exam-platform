@@ -403,7 +403,10 @@ function PermissionsFlow({ attemptId, preTest }: { attemptId: string; preTest: E
                       enterFullscreen }} />
                   {status === 'fail' ? (
                     <div className="mt-4 space-y-3">
-                      {copy.remedy ? <p className="text-note text-fg-muted">{copy.remedy}</p> : null}
+                      {/* The row's advice is about its own check (e.g. camera permissions); a failed baseline
+                          photo explains itself in its message, so the camera advice is not shown under it. */}
+                      {copy.remedy && statusOf(row.steps[0] as CheckStep) === 'fail'
+                        ? <p className="text-note text-fg-muted">{copy.remedy}</p> : null}
                       {automatic[row.id] ? <Button onClick={() => retry(row)}>Check again</Button> : null}
                     </div>
                   ) : null}
