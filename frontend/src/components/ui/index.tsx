@@ -162,7 +162,8 @@ export function StepDots({ total, current, label }: { total: number; current: nu
  * A card that opens and closes from its header (reference 1 "Section Details", reference 3 permission rows).
  * The header is a real button with aria-expanded, so it works from the keyboard.
  */
-export function Collapsible({ title, open, onToggle, children, className = '', headerClassName = '', after }: {
+export function Collapsible({ title, open, onToggle, children, className = '', headerClassName = '', after,
+  disabled = false }: {
   title: ReactNode;
   open: boolean;
   onToggle: () => void;
@@ -171,13 +172,15 @@ export function Collapsible({ title, open, onToggle, children, className = '', h
   headerClassName?: string;
   /** Shown next to the title, e.g. a check badge. */
   after?: ReactNode;
+  /** A row that cannot be opened yet (an earlier step is not done). */
+  disabled?: boolean;
 }) {
   const id = useId();
   return (
     <section className={`overflow-hidden ${className}`}>
       <h3>
-        <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle}
-          className={`flex w-full items-center gap-3 text-left ${headerClassName}`}>
+        <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle} disabled={disabled}
+          className={`flex w-full items-center gap-3 text-left disabled:cursor-not-allowed ${headerClassName}`}>
           <span className="flex min-w-0 flex-1 items-center gap-2.5">{title}{after}</span>
           <ChevronDownIcon className={`shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
         </button>

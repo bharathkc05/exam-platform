@@ -1,4 +1,5 @@
 import type { BaselineUpload } from '@/lib/api/types';
+import { frameQuality, type FrameQuality } from './rows';
 
 /**
  * Browser-side measurements of the System Check (PRD §5.6). The server re-validates every number; these only give
@@ -108,24 +109,48 @@ export async function detectExtendedDisplay(): Promise<boolean | null> {
   return typeof extended === 'boolean' ? extended : null;
 }
 
-/** PRD §5.6 step 8 / EVD-1: one frame from the camera, ≤ 640 px wide, JPEG q≈0.6. */
-export async function captureFrame(stream: MediaStream): Promise<Blob> {
-  const video = document.createElement('video');
-  video.muted = true;
-  video.playsInline = true;
-  video.srcObject = stream;
-  await video.play();
-  const width = Math.min(640, video.videoWidth || 640);
-  const height = Math.round((width / (video.videoWidth || 640)) * (video.videoHeight || 480));
+/**
+ * Waits until the preview shows a decoded camera frame. Right after getUserMedia the element can report 0x0 or no
+ * data for a moment, and drawing it then gave an empty or black baseline photo.
+ */
+export async function waitForFrame(video: HTMLVideoElement, timeoutMs = 5000): Promise<void> {
+  const started = performance.now();
+  while (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || video.videoWidth === 0) {
+    if (performance.now() - started > timeoutMs) {
+      throw new Error('The camera did not start. Close other apps that use it, then try again.');
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
+/**
+ * PRD §5.6 step 8 / EVD-1: the baseline photo, taken from the live preview the candidate sees (not a hidden second
+ * element), ≤ 640 px wide, JPEG q≈0.6. Cameras often send dark frames while they adjust exposure, so a frame that
+ * fails {@link frameQuality} is retried a few times before the reason is shown.
+ */
+export async function capturePhoto(video: HTMLVideoElement, attempts = 6, retryMs = 300): Promise<Blob> {
+  await waitForFrame(video);
+  const width = Math.min(640, video.videoWidth);
+  const height = Math.round((width / video.videoWidth) * video.videoHeight);
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  canvas.getContext('2d')?.drawImage(video, 0, 0, width, height);
-  video.pause();
-  video.srcObject = null;
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Capture failed'))), 'image/jpeg', 0.6),
-  );
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) {
+    throw new Error('This browser cannot take photos.');
+  }
+  let quality: FrameQuality = { ok: false, reason: 'The camera did not deliver an image.' };
+  for (let i = 0; i < attempts; i++) {
+    context.drawImage(video, 0, 0, width, height);
+    quality = frameQuality(context.getImageData(0, 0, width, height).data);
+    if (quality.ok) {
+      return new Promise((resolve, reject) =>
+        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('The photo could not be encoded.'))), 'image/jpeg', 0.6),
+      );
+    }
+    await new Promise((resolve) => setTimeout(resolve, retryMs));
+  }
+  throw new Error(quality.reason ?? 'The photo could not be taken.');
 }
 
 /**
@@ -136,8 +161,16 @@ export async function uploadWithPolicy(upload: BaselineUpload, file: Blob): Prom
   const form = new FormData();
   Object.entries(upload.fields).forEach(([name, value]) => form.append(name, value));
   form.append('file', file, 'baseline.jpg');
-  const response = await fetch(upload.url, { method: 'POST', body: form });
+  let response: Response;
+  try {
+    response = await fetch(upload.url, { method: 'POST', body: form });
+  } catch {
+    // A network-level failure: the storage host is unreachable, blocked, or its certificate is not trusted.
+    throw new Error('Could not reach the photo storage. Check your connection (and any firewall or VPN), then try again.');
+  }
   if (!response.ok) {
-    throw new Error(`Upload failed (${response.status})`);
+    throw new Error(response.status === 403
+      ? 'The upload permission expired. Take the photo again.'
+      : `The photo upload failed (${response.status}). Take the photo again.`);
   }
 }

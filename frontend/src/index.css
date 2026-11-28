@@ -207,6 +207,8 @@
   border-radius: var(--radius-card);
   -webkit-backdrop-filter: blur(24px) saturate(140%);
   backdrop-filter: blur(24px) saturate(140%);
+  scrollbar-width: thin;
+  scrollbar-color: var(--ep-line-strong) transparent;
 }
 
 /* Frosted inner surfaces: the duration box and the accordion cards (references 1-3). */

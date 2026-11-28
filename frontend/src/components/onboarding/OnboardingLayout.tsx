@@ -19,8 +19,9 @@ export function OnboardingLayout({ examTitle, timing, links, step, totalSteps, a
 }) {
   return (
     <div className="backdrop-app min-h-screen text-fg">
+      {/* On desktop the frame is exactly one screen tall, like the references: only the card's content scrolls. */}
       <div className="relative mx-auto grid min-h-screen max-w-[1920px] grid-cols-1 gap-x-[92px] gap-y-10 px-6 pb-[59px] pt-[78px]
-        lg:grid-cols-[minmax(0,610px)_minmax(0,1046px)] lg:grid-rows-[1fr_auto] lg:gap-y-[52px] lg:px-[45px]">
+        lg:h-screen lg:min-h-[640px] lg:grid-cols-[minmax(0,610px)_minmax(0,1046px)] lg:grid-rows-[minmax(0,1fr)_auto] lg:gap-y-[52px] lg:px-[45px]">
         <div className="absolute right-6 top-[22px] lg:right-[127px]">
           <ThemeToggle />
         </div>
@@ -39,7 +40,7 @@ export function OnboardingLayout({ examTitle, timing, links, step, totalSteps, a
           ) : null}
         </aside>
 
-        <main className="glass-card flex min-h-[640px] flex-col px-6 py-10 lg:px-[54px] lg:py-[56px]">
+        <main className="glass-card flex min-h-[480px] flex-col px-6 py-10 lg:min-h-0 lg:overflow-y-auto lg:px-[54px] lg:py-[56px]">
           {children}
         </main>
 
