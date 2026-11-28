@@ -1,0 +1,103 @@
+# Production overlay for one Linux VM (AD-24, docs/RUNBOOK.md). Always run with explicit files, so the dev
+# override (published data-store ports) is never loaded:
+#
+#   docker compose -f docker-compose.yml -f deploy/compose.prod.yml --profile observability up -d
+#
+# Adds: restart policies, rotated container logs, PostgreSQL tuning with WAL archiving into BACKUP_DIR (point-in-time
+# recovery), Kafka without the host listener, and span export to Tempo. Domains, TLS and secrets come from .env
+# (deploy/scripts/gen-prod-env.sh).
+x-ops: &ops
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "50m", max-file: "5" }
+
+services:
+  proxy:
+    <<: *ops
+
+  app:
+    <<: *ops
+    # Build on the VM (`docker compose ... build app`) or pull a tagged image from your registry.
+    image: ${APP_IMAGE:-examplatform/app:prod}
+    environment:
+      TRACING_EXPORT_ENABLED: "true"
+      # Readiness waits for Flyway and the Kafka/Redis/PostgreSQL connections; Caddy only routes to ready replicas.
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75 -Duser.timezone=UTC -XX:+ExitOnOutOfMemoryError"
+
+  postgres:
+    <<: *ops
+    # Sized for the reference VM (16 vCPU / 48 GB, docs/RUNBOOK.md). WAL is archived every completed segment and at
+    # least every 60 s, so a disk loss loses at most the last minute (NFR-3 holds within the database's guarantees).
+    command:
+      - postgres
+      - -c
+      - max_connections=200
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-4GB}
+      - -c
+      - effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-12GB}
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=512MB
+      - -c
+      - max_wal_size=4GB
+      - -c
+      - checkpoint_completion_target=0.9
+      - -c
+      - timezone=UTC
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_timeout=60
+      - -c
+      - archive_command=test ! -f /backups/wal/%f && cp %p /backups/wal/%f.tmp && mv /backups/wal/%f.tmp /backups/wal/%f
+      - -c
+      - log_min_duration_statement=500
+      - -c
+      - log_checkpoints=on
+    volumes:
+      - ${BACKUP_DIR:?BACKUP_DIR must point at the backup disk}/postgres:/backups
+
+  redis:
+    <<: *ops
+
+  kafka:
+    <<: *ops
+    environment:
+      # No host listener in production; only containers on the backend network reach the broker.
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_LOG_RETENTION_HOURS: 168
+
+  minio:
+    <<: *ops
+    # No console port in production; administer with `mc` (docs/RUNBOOK.md).
+    command: ["server", "/data"]
+
+  livekit:
+    # LIVEKIT_NODE_IP (the VM's public IP) is read by the base file's LIVEKIT_CONFIG.
+    <<: *ops
+
+  prometheus:
+    <<: *ops
+  alertmanager:
+    <<: *ops
+  grafana:
+    <<: *ops
+  loki:
+    <<: *ops
+  tempo:
+    <<: *ops
+  alloy:
+    <<: *ops
+  node-exporter:
+    <<: *ops
+  postgres-exporter:
+    <<: *ops
+  redis-exporter:
+    <<: *ops

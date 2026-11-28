@@ -26,8 +26,8 @@ backend/                  Spring Boot app (Gradle, Kotlin DSL), single deployabl
 frontend/                 React + TypeScript + Tailwind (Vite, pnpm)
   src/features/{auth,authoring,exams,exam-runtime,system-check,proctoring,review,live,results,admin}
   src/lib/{api,ws,idb,media,mediapipe-worker,watermark,time}
-deploy/                   compose overrides, caddy, postgres init, minio init, livekit, judge0.conf
-docs/                     PRD.md, ARCHITECTURE.md, diagrams/ (rendered PlantUML SVGs)
+deploy/                   compose.prod.yml, caddy, postgres init, minio, observability/, scripts/ (env, backup, restore, upgrade, chaos)
+docs/                     PRD.md, ARCHITECTURE.md, RUNBOOK.md, SECURITY-REVIEW.md, P1-ACCEPTANCE.md, diagrams/
 load-tests/               k6 scenarios (t0-burst.js, autosave-steady.js)
 docker-compose.yml        P1 core topology (ARCHITECTURE §6.5)
 docker-compose.override.yml  dev-only port publishing (auto-loaded locally, never in production)
@@ -46,7 +46,10 @@ docker compose up -d postgres redis kafka minio minio-init
 docker compose up -d --build app                # 2 app replicas in containers
 docker compose --profile code up -d        # + Judge0 (P3)
 docker compose --profile live up -d        # + LiveKit (P4)
-docker compose --profile observability up -d
+docker compose --profile observability up -d   # Grafana at https://grafana.exam.localhost (admin / GRAFANA_ADMIN_PASSWORD)
+
+# Production (one VM, AD-24): deploy, backups, restore drill, rolling upgrades and alerts are in docs/RUNBOOK.md
+docker compose -f docker-compose.yml -f deploy/compose.prod.yml --profile observability up -d
 
 # Backend (load .env first; it pins local connection settings over any machine-wide DB_URL etc.)
 set -a; source .env; set +a

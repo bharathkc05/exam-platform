@@ -26,3 +26,6 @@ Thumbs.db
 
 # Load-test output (fixture with test credentials, summaries)
 load-tests/out/
+
+# Local backup target for deploy/scripts/backup.sh when BACKUP_DIR points inside the repo (dev only)
+backups/

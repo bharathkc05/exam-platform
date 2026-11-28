@@ -25,9 +25,21 @@
 
 	@api path /api/* /ws /ws/*
 	handle @api {
-		reverse_proxy app:8080 {
+		reverse_proxy {
+			# Every replica is its own upstream (Docker DNS returns one A record per replica), so a starting or
+			# stopping replica is taken out alone instead of failing the shared name (F7, NFR-5).
+			dynamic a app 8080 {
+				refresh 2s
+			}
 			lb_policy least_conn
+			# A refused connection (replica starting or shutting down) is retried on another replica.
+			lb_try_duration 10s
+			lb_try_interval 250ms
 			health_uri /actuator/health/readiness
+			health_interval 2s
+			health_timeout 2s
+			fail_duration 10s
+			unhealthy_status 503
 		}
 	}
 
