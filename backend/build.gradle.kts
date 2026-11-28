@@ -53,6 +53,14 @@ dependencies {
     implementation("org.postgresql:postgresql")
     runtimeOnly("io.micrometer:micrometer-registry-prometheus")
 
+    constraints {
+        // Security review (production readiness): kafka-clients 4.4.0 brings lz4-java 1.11.2 (CVE-2026-106451, HIGH).
+        // Patch release of the same line; drop this once kafka-clients ships 1.11.4 or later.
+        implementation("at.yawk.lz4:lz4-java:1.11.4") {
+            because("CVE-2026-106451 is fixed in 1.11.4")
+        }
+    }
+
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.security:spring-security-test")
