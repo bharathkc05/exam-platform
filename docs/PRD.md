@@ -219,6 +219,7 @@ Steps (each shows pass/fail with remediation text):
 - **SYS-1** The check is re-runnable without limit and is not itself an exam event. Results are stored per attempt (pass/fail per step, browser, OS, measured bandwidth).
 - **SYS-2** Media streams acquired in the System Check are kept alive into the exam (same page session) so the candidate doesn't see repeated permission prompts. A full page reload requires re-acquiring them, with a short re-check of steps 4–6 and 9.
 - **SYS-3** Known limitation: mirrored displays and devices that report as non-extended cannot be detected. This is documented in the candidate notice and Section 12.
+- **SYS-4** Before the System Check, the candidate sees a read-only details step with their registered name, email and roll number (external ID, when set), and the exam's title, duration and entry window. Nothing on it is editable: corrections go through the exam owner. The candidate must tick a versioned honesty declaration (the server owns the wording) to continue. The declaration is recorded in the audit log with its version and the SHA-256 of the text shown. It is not a DPDP consent and never changes the attempt's state.
 
 ### 5.7 Attempt Delivery & Timing (P1)
 

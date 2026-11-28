@@ -17,6 +17,7 @@ import { QuestionEditorPage } from '@/features/authoring/QuestionEditorPage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { useMe } from '@/features/auth/session';
 import { ExamPage } from '@/features/exam-runtime/ExamPage';
+import { CandidateDetailsPage } from '@/features/exams/details/CandidateDetailsPage';
 import { MyExamsPage } from '@/features/exams/MyExamsPage';
 import { ExamDetailPage } from '@/features/exams/manage/ExamDetailPage';
 import { ExamFormPage } from '@/features/exams/manage/ExamFormPage';
@@ -77,6 +78,7 @@ const router = createBrowserRouter([
       {
         element: <RequireRole roles={['STUDENT']} />,
         children: [
+          { path: '/attempts/:attemptId/details', element: <CandidateDetailsPage /> },
           { path: '/attempts/:attemptId/check', element: <SystemCheckPage /> },
           { path: '/attempts/:attemptId', element: <ExamPage /> },
           { path: '/results/:attemptId', element: <ResultPage /> },

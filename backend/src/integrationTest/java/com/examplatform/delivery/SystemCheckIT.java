@@ -37,6 +37,36 @@ class SystemCheckIT extends AttemptItSupport {
     }
 
     @Test
+    @DisplayName("SYS-4: the honesty declaration is versioned, audited with the hash of its text, and leaves the attempt as it was")
+    void honestyDeclaration() throws Exception {
+        OpenExam exam = openExam(1);
+        Candidate c = exam.candidate();
+        UUID attempt = attemptOf(exam.examId(), c.userId());
+        String base = "/api/attempts/" + attempt;
+
+        JsonNode declaration = read(api.get(base + "/system-check/config", c.session())).get("declaration");
+        String version = declaration.get("version").asString();
+        assertThat(declaration.get("text").asString()).contains("on my own");
+
+        api.postJson(base + "/declaration", Map.of("version", "honesty-v0"), c.session())
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DECLARATION_VERSION_MISMATCH"));
+        api.postJson(base + "/declaration", Map.of("version", version), session(student(0, false), "x").session())
+                .andExpect(status().isNotFound());
+        String sha256 = read(api.postJson(base + "/declaration", Map.of("version", version), c.session())
+                .andExpect(status().isOk())).get("sha256").asString();
+
+        assertThat(outboxCount("audit.trail.immutable", attempt, "payload -> 'payload' ->> 'action'", "HONESTY_DECLARED"))
+                .isEqualTo(1);
+        assertThat(jdbc.sql("""
+                        SELECT payload -> 'payload' -> 'details' ->> 'textSha256' FROM infra.outbox_events
+                         WHERE topic = 'audit.trail.immutable' AND aggregate_id = :id
+                           AND payload -> 'payload' ->> 'action' = 'HONESTY_DECLARED'
+                        """).param("id", attempt).query(String.class).single()).isEqualTo(sha256);
+        assertThat(read(api.get(base + "/system-check/config", c.session())).get("state").asString())
+                .isEqualTo("NOT_STARTED");
+    }
+
+    @Test
     @DisplayName("P1-AC6 / SYS-1: an extended display fails step 4, the run is stored, and Start is impossible")
     void extendedDisplayFails() throws Exception {
         OpenExam exam = openExam(1);

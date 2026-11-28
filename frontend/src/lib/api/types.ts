@@ -6,6 +6,8 @@ export interface Me {
   id: string;
   email: string;
   fullName: string;
+  /** Roll number or HR ID from the import, when the organization uses one. */
+  externalId?: string | null;
   role: Role;
 }
 
@@ -87,6 +89,8 @@ export interface SystemCheckConfig {
   };
   consent: { version: string; text: string; sha256: string; latestDecision: string | null } | null;
   examOwnerContact: string;
+  /** PRD SYS-4: the honesty declaration shown on the details step (server-owned wording). */
+  declaration: { version: string; text: string };
 }
 
 export interface StepOutcome {

@@ -4,6 +4,7 @@ import com.examplatform.delivery.application.AttemptViews.CheckStep;
 import com.examplatform.delivery.application.AttemptViews.StepOutcome;
 import com.examplatform.delivery.domain.attempt.AttemptState;
 import com.examplatform.delivery.domain.attempt.ExamAttempt;
+import com.examplatform.delivery.domain.attempt.HonestyDeclaration;
 import com.examplatform.delivery.domain.exam.CapabilitySet;
 import com.examplatform.delivery.domain.exam.ConsentNotice;
 import com.examplatform.delivery.domain.exam.Exam;
@@ -123,7 +124,8 @@ public class SystemCheckService {
             }).orElse(null);
             return new AttemptViews.SystemCheckConfig(attemptId, exam.title(), attempt.state(), clock.instant(),
                     checkOpensAt(exam), exam.window().entryClosesAt(), attempt.checkValidUntil(),
-                    requiredSteps(exam.capabilities()), thresholds(exam.capabilities()), consent, ownerContact(exam));
+                    requiredSteps(exam.capabilities()), thresholds(exam.capabilities()), consent, ownerContact(exam),
+                    new AttemptViews.DeclarationView(HonestyDeclaration.CURRENT_VERSION, HonestyDeclaration.TEXT));
         });
     }
 
@@ -147,6 +149,26 @@ public class SystemCheckService {
             events.audit(user, AttemptEvents.CONSENT_RECORDED, attempt, origin, null,
                     Map.of("version", pinned, "decision", decision));
             return new AttemptViews.ConsentRecorded(pinned, decision, ownerContact(exam));
+        });
+    }
+
+    /**
+     * PRD SYS-4: records the honesty declaration in the audit trail with the version and the hash of the exact text.
+     * Repeating it (a reload of the details step) records it again; it never changes the attempt's state.
+     */
+    public AttemptViews.DeclarationRecorded declare(CurrentUser user, UUID attemptId, String version,
+                                                    RequestOrigin origin) {
+        return commands.run(user, attemptId, "DECLARATION", origin, () -> {
+            ExamAttempt attempt = commands.owned(attemptId, user);
+            requireCheckable(attempt, exam(attempt));
+            if (!HonestyDeclaration.CURRENT_VERSION.equals(version)) {
+                throw ApiException.conflict(ErrorCodes.DECLARATION_VERSION_MISMATCH,
+                        "The declaration has changed; reload it before agreeing", attempt.state().name());
+            }
+            String sha256 = HonestyDeclaration.sha256();
+            events.audit(user, AttemptEvents.HONESTY_DECLARED, attempt, origin, null,
+                    Map.of("version", version, "textSha256", sha256));
+            return new AttemptViews.DeclarationRecorded(version, sha256);
         });
     }
 

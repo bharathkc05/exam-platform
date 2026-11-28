@@ -115,11 +115,18 @@ public final class AttemptViews {
     public record ConsentNoticeView(String version, String text, String sha256, String latestDecision) {
     }
 
+    /** PRD SYS-4: the honesty declaration shown on the details step. */
+    public record DeclarationView(String version, String text) {
+    }
+
+    public record DeclarationRecorded(String version, String sha256) {
+    }
+
     public record SystemCheckConfig(UUID attemptId, String examTitle,
                                     AttemptState state, Instant serverTime,
                                     Instant checkOpensAt, Instant checkClosesAt, Instant checkValidUntil,
                                     List<CheckStep> requiredSteps, Thresholds thresholds, ConsentNoticeView consent,
-                                    String examOwnerContact) {
+                                    String examOwnerContact, DeclarationView declaration) {
         public SystemCheckConfig {
             requiredSteps = List.copyOf(requiredSteps);
         }

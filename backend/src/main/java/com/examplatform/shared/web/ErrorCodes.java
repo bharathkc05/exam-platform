@@ -50,6 +50,7 @@ public final class ErrorCodes {
     public static final String CHECK_EXPIRED = "CHECK_EXPIRED";
     public static final String CONSENT_REQUIRED = "CONSENT_REQUIRED";
     public static final String CONSENT_VERSION_MISMATCH = "CONSENT_VERSION_MISMATCH";
+    public static final String DECLARATION_VERSION_MISMATCH = "DECLARATION_VERSION_MISMATCH";
     public static final String OUTSIDE_ENTRY_WINDOW = "OUTSIDE_ENTRY_WINDOW";
     public static final String ACCESS_CODE_INVALID = "ACCESS_CODE_INVALID";
     public static final String SNAPSHOT_NOT_READY = "SNAPSHOT_NOT_READY";

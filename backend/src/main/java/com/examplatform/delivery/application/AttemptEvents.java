@@ -35,6 +35,7 @@ class AttemptEvents {
 
     static final String SYSTEM_CHECK_PASSED = "SYSTEM_CHECK_PASSED";
     static final String CONSENT_RECORDED = "CONSENT_RECORDED";
+    static final String HONESTY_DECLARED = "HONESTY_DECLARED";
     static final String ATTEMPT_STARTED = "ATTEMPT_STARTED";
     static final String ATTEMPT_RESUMED_SESSION = "ATTEMPT_SESSION_TAKEOVER";
     static final String SECTION_ADVANCED = "SECTION_ADVANCED";

@@ -30,6 +30,9 @@ class SystemCheckController {
                           @NotNull @Pattern(regexp = "ACCEPTED|DECLINED") String decision) {
     }
 
+    record DeclarationRequest(@NotBlank @Size(max = 64) String version) {
+    }
+
     private final SystemCheckService systemCheck;
 
     SystemCheckController(SystemCheckService systemCheck) {
@@ -46,6 +49,13 @@ class SystemCheckController {
                                          @RequestBody @Valid ConsentRequest request, HttpServletRequest http) {
         return systemCheck.consent(user, attemptId, request.version(), "ACCEPTED".equals(request.decision()),
                 RequestOrigin.of(http));
+    }
+
+    /** PRD SYS-4: the honesty declaration on the details step. */
+    @PostMapping("/declaration")
+    AttemptViews.DeclarationRecorded declare(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID attemptId,
+                                             @RequestBody @Valid DeclarationRequest request, HttpServletRequest http) {
+        return systemCheck.declare(user, attemptId, request.version(), RequestOrigin.of(http));
     }
 
     @PostMapping("/baseline/presign")
