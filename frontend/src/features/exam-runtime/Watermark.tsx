@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTheme } from '@/lib/theme';
 
 /**
  * Diagonal, repeating, low-opacity watermark over every exam screen (PRD WMK-1..3): candidate name, external ID,
@@ -14,14 +15,24 @@ function escapeXml(text: string): string {
   return text.replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c] ?? c);
 }
 
-/** One tile of the pattern as an SVG data URI: the text is not a DOM node, so it cannot simply be edited away. */
-export function watermarkTile(lines: string[]): string {
+/**
+ * One tile of the pattern as SVG: the text is not a DOM node, so it cannot simply be edited away. The fill follows the
+ * theme (light text on the dark canvas, dark text on the light one); at 10 % opacity the wrong one is invisible.
+ */
+export function watermarkSvg(lines: string[], fill: string): string {
   const text = lines.map((line, i) => `<tspan x="0" dy="${i === 0 ? 0 : 18}">${escapeXml(line)}</tspan>`).join('');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="340" height="220">`
-    + `<text transform="translate(30 150) rotate(-30)" font-family="sans-serif" font-size="14" fill="#0f172a">${text}</text></svg>`;
-  // encodeURIComponent leaves ( ) ' unescaped; some CSS parsers end url() early on them.
-  const encoded = encodeURIComponent(svg).replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/'/g, '%27');
-  return `url("data:image/svg+xml;charset=utf-8,${encoded}")`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="340" height="220">`
+    + `<text transform="translate(30 150) rotate(-30)" font-family="sans-serif" font-size="14" fill="${fill}">${text}</text></svg>`;
+}
+
+/**
+ * The tile as a blob: URL. The CSP allows images from 'self', blob: and the file host only; a data: URL (used before)
+ * was blocked, so the watermark never showed in a real browser.
+ */
+function useTileUrl(svg: string): string {
+  const url = useMemo(() => URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })), [svg]);
+  useEffect(() => () => URL.revokeObjectURL(url), [url]);
+  return url;
 }
 
 /** WMK-3: whether the layer is gone, hidden, transparent or emptied. */
@@ -81,8 +92,10 @@ export function Watermark({ name, externalId, ip, offsetMs, onTamper }: {
     };
   }, [onTamper]);
 
+  const [theme] = useTheme();
   const serverNow = Date.now() + offsetMs;
   const lines = [name ?? '', externalId ?? '', `${hhmm(serverNow)}  ${ip ?? ''}`].filter(Boolean);
+  const tile = useTileUrl(watermarkSvg(lines, theme === 'dark' ? '#fafafa' : '#0f172a'));
   const shift = (tick * 47) % 170; // WMK-2: the pattern moves every minute
   return (
     <div
@@ -91,7 +104,7 @@ export function Watermark({ name, externalId, ip, offsetMs, onTamper }: {
       aria-hidden
       data-testid="watermark"
       className="pointer-events-none fixed inset-0 z-30 select-none"
-      style={{ opacity: OPACITY, backgroundImage: watermarkTile(lines), backgroundPosition: `${shift}px ${shift}px` }}
+      style={{ opacity: OPACITY, backgroundImage: `url("${tile}")`, backgroundPosition: `${shift}px ${shift}px` }}
     />
   );
 }

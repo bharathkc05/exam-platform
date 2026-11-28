@@ -10,6 +10,11 @@ export default defineConfig({
   resolve: {
     alias: { '@': '/src' }, // root-relative: resolved by Vite against the project root
   },
+  build: {
+    // Never inline assets as data: URLs: the CSP allows fonts and images only from 'self' (a small Manrope subset
+    // was inlined and blocked).
+    assetsInlineLimit: 0,
+  },
   server: {
     port: 5173,
     strictPort: true,

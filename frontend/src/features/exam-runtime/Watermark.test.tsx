@@ -1,14 +1,27 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import type { Item } from '@/lib/api/types';
 import { QuestionView } from './QuestionView';
-import { isTampered, Watermark, watermarkTile } from './Watermark';
+import { isTampered, Watermark, watermarkSvg } from './Watermark';
 
 describe('Watermark', () => {
-  it('WMK-1: the tile carries name, external ID, server time and IP', () => {
-    const tile = decodeURIComponent(watermarkTile(['Asha Rao', 'CS-042', '09:15  10.0.0.7']));
+  beforeEach(() => {
+    // jsdom has no object URLs; the browser returns blob:<origin>/<uuid>.
+    URL.createObjectURL = vi.fn(() => `blob:https://exam.localhost/${Math.random()}`);
+    URL.revokeObjectURL = vi.fn();
+  });
+
+  it('WMK-1: the tile carries name, external ID, server time and IP, escaped', () => {
+    const tile = watermarkSvg(['Asha Rao', 'CS-042', '09:15  10.0.0.7', '<b>&'], '#fafafa');
     expect(tile).toContain('Asha Rao');
     expect(tile).toContain('CS-042');
     expect(tile).toContain('10.0.0.7');
+    expect(tile).toContain('&lt;b&gt;&amp;');
+    expect(tile).toContain('fill="#fafafa"');
+  });
+
+  it('WMK-1: the layer uses a blob: URL, which the CSP allows (a data: URL is blocked)', () => {
+    render(<Watermark name="Asha" externalId="CS-042" ip="10.0.0.7" offsetMs={0} onTamper={vi.fn()} />);
+    expect(screen.getByTestId('watermark').style.backgroundImage).toMatch(/^url\("blob:/);
   });
 
   it('WMK-2/3: the layer ignores the pointer, and hiding it is reported as tampering', async () => {
