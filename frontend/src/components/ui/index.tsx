@@ -1,7 +1,7 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { useEffect, useId, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useTheme } from '@/lib/theme';
-import { MoonIcon, SunIcon } from './icons';
+import { ChevronDownIcon, MoonIcon, SunIcon } from './icons';
 
 /**
  * Shared primitives on the design system tokens (src/index.css, references 1-5): near-black canvas, flat bordered
@@ -133,14 +133,57 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
   );
 }
 
-/** Progress through a short multi-step flow (references 1-3): one pill per step, filled up to the current one. */
+/** The step the dots showed last, so moving to the next page animates from there instead of jumping. */
+let lastStepShown: number | null = null;
+
+/**
+ * Progress through a short multi-step flow (references 1-3): one pill per step, filled up to the current one
+ * (step 1 one pill, step 2 two, step 3 three). Each page change animates the fill from the previous step.
+ */
 export function StepDots({ total, current, label }: { total: number; current: number; label?: string }) {
+  const [shown, setShown] = useState(lastStepShown ?? current);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setShown(current));
+    lastStepShown = current;
+    return () => cancelAnimationFrame(frame);
+  }, [current]);
   return (
     <div className="flex items-center gap-2.5" role="img" aria-label={label ?? `Step ${current} of ${total}`}>
       {Array.from({ length: total }, (_, i) => (
-        <span key={i} className={`h-3 w-[26px] rounded-full ${i < current ? 'bg-dot-active' : 'bg-dot'}`} />
+        <span key={i} data-filled={i < shown}
+          className={`h-3 w-[26px] rounded-full transition-colors duration-500 ease-out motion-reduce:transition-none
+            ${i < shown ? 'bg-dot-active' : 'bg-dot'}`} />
       ))}
     </div>
+  );
+}
+
+/**
+ * A card that opens and closes from its header (reference 1 "Section Details", reference 3 permission rows).
+ * The header is a real button with aria-expanded, so it works from the keyboard.
+ */
+export function Collapsible({ title, open, onToggle, children, className = '', headerClassName = '', after }: {
+  title: ReactNode;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+  className?: string;
+  headerClassName?: string;
+  /** Shown next to the title, e.g. a check badge. */
+  after?: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <section className={`overflow-hidden ${className}`}>
+      <h3>
+        <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle}
+          className={`flex w-full items-center gap-3 text-left ${headerClassName}`}>
+          <span className="flex min-w-0 flex-1 items-center gap-2.5">{title}{after}</span>
+          <ChevronDownIcon className={`shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+        </button>
+      </h3>
+      <div id={id} hidden={!open}>{children}</div>
+    </section>
   );
 }
 
@@ -244,7 +287,7 @@ export function Table({ head, children }: { head: ReactNode[]; children: ReactNo
   return (
     <div className="overflow-x-auto rounded-box border border-line bg-canvas">
       <table className="min-w-full text-body">
-        <thead className="text-left text-caption uppercase text-fg-subtle">
+        <thead className="table-head text-left">
           <tr className="border-b border-line">{head.map((h, i) => <th key={i} scope="col" className="px-[18px] py-3 font-normal">{h}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-line">{children}</tbody>

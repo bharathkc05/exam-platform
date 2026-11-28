@@ -6,8 +6,10 @@
  * - semantic colors are CSS variables, switched by <html data-theme="dark|light"> (dark is the default);
  * - Tailwind utilities read them: bg-canvas, bg-surface, bg-raised, bg-field, border-line, border-control,
  *   text-fg, text-fg-muted, text-fg-subtle, bg-accent, text-accent-fg, text-accent, text-link, text-danger, ...
- * Measured from the references at 1920 px: grey ramp #0d0d0d / #1a1a1a / #333 / #4d4d4d / #808080 / #999 / #b3b3b3 /
- * #ccc / #fafafa, one green call to action #20d761 with dark text, red required marker #f94951.
+ * From the references at 1920 px and the agreed palette: workspace canvas #0b0c0e with #111317 surfaces, 1 px
+ * structural dividers, cool-grey secondary copy, one green call to action #2ec866 (hover #1ba94c) with dark text,
+ * red required marker #f94951. Onboarding screens sit on an atmospheric backdrop (emerald glow behind the brand,
+ * slate-blue glow behind the card) with frosted-glass surfaces.
  * Deliberate deviation: the reference link blue (#3361e5) has 3.1:1 contrast on the dark card; links use #7090ff
  * (5.2:1) to meet WCAG 2.1 AA (NFR-8).
  */
@@ -27,6 +29,7 @@
   --color-line-strong: var(--ep-line-strong);
   --color-control: var(--ep-control);
   --color-glass-line: var(--ep-glass-line);
+  --color-frost: var(--ep-frost);
   --color-raised-line: var(--ep-raised-line);
   --color-fg: var(--ep-fg);
   --color-fg-muted: var(--ep-fg-muted);
@@ -78,29 +81,31 @@
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
-  --ep-canvas: #0d0d0d;
-  --ep-backdrop: #121418;
+  --ep-canvas: #0b0c0e;
+  --ep-backdrop: #0b0c0e;
   --ep-backdrop-image:
-    radial-gradient(ellipse 60% 55% at 0% 0%, rgb(26 92 84 / 0.32), transparent 70%),
-    radial-gradient(ellipse 55% 50% at 100% 0%, rgb(24 60 120 / 0.34), transparent 70%),
-    radial-gradient(ellipse 50% 45% at 100% 100%, rgb(22 70 60 / 0.18), transparent 70%);
-  --ep-glass: linear-gradient(180deg, rgb(255 255 255 / 0.13) 0%, rgb(255 255 255 / 0.05) 40%, rgb(255 255 255 / 0.06) 100%);
-  --ep-surface: #1a1a1a;
-  --ep-raised: rgb(255 255 255 / 0.11);
-  --ep-field: #0d0d0d;
-  --ep-line: #333333;
-  --ep-line-strong: #4d4d4d;
-  --ep-control: #808080;
-  --ep-glass-line: rgb(255 255 255 / 0.2);
-  --ep-raised-line: rgb(255 255 255 / 0.3);
+    radial-gradient(ellipse 42% 48% at 12% 8%, rgb(16 185 129 / 0.13), transparent 72%),
+    radial-gradient(ellipse 38% 44% at 0% 0%, rgb(20 120 110 / 0.18), transparent 70%),
+    radial-gradient(ellipse 46% 60% at 68% 38%, rgb(71 98 145 / 0.22), transparent 72%),
+    radial-gradient(ellipse 40% 40% at 100% 0%, rgb(40 70 130 / 0.22), transparent 70%);
+  --ep-glass: linear-gradient(180deg, rgb(255 255 255 / 0.11) 0%, rgb(255 255 255 / 0.045) 42%, rgb(255 255 255 / 0.05) 100%);
+  --ep-frost: rgb(255 255 255 / 0.07);
+  --ep-surface: #111317;
+  --ep-raised: rgb(255 255 255 / 0.08);
+  --ep-field: #0b0c0e;
+  --ep-line: #2a2d33;
+  --ep-line-strong: #43474f;
+  --ep-control: #7d828c;
+  --ep-glass-line: rgb(255 255 255 / 0.16);
+  --ep-raised-line: rgb(255 255 255 / 0.18);
   --ep-fg: #fafafa;
-  --ep-fg-muted: #b3b3b3;
-  --ep-fg-subtle: #999999;
-  --ep-accent: #20d761;
-  --ep-accent-hover: #1cc457;
-  --ep-accent-fg: #0d0d0d;
-  --ep-accent-text: #20d761;
-  --ep-accent-tint: #0f280e;
+  --ep-fg-muted: #aeb3bd;
+  --ep-fg-subtle: #8e939d;
+  --ep-accent: #2ec866;
+  --ep-accent-hover: #1ba94c;
+  --ep-accent-fg: #0b0c0e;
+  --ep-accent-text: #2ec866;
+  --ep-accent-tint: #0f2a17;
   --ep-link: #7090ff;
   --ep-danger: #f94951;
   --ep-danger-tint: #2a1012;
@@ -108,12 +113,12 @@
   --ep-warning-tint: #2a2108;
   --ep-info: #7fb6ff;
   --ep-info-tint: #0e1d2e;
-  --ep-disabled: #4d4d4d;
-  --ep-disabled-fg: #999999;
+  --ep-disabled: #43474f;
+  --ep-disabled-fg: #8e939d;
   --ep-inverse: #fafafa;
-  --ep-inverse-fg: #0d0d0d;
-  --ep-dot: #4d4d4d;
-  --ep-dot-active: #cccccc;
+  --ep-inverse-fg: #0b0c0e;
+  --ep-dot: #43474f;
+  --ep-dot-active: #d4d7dd;
 }
 
 /* Light theme: the same structure with the ramp inverted; green keeps dark text, accents darken for contrast. */
@@ -126,7 +131,8 @@
     radial-gradient(ellipse 55% 50% at 100% 0%, rgb(48 96 200 / 0.12), transparent 70%),
     radial-gradient(ellipse 50% 45% at 100% 100%, rgb(32 160 120 / 0.08), transparent 70%);
   --ep-glass: linear-gradient(180deg, rgb(255 255 255 / 0.92) 0%, rgb(255 255 255 / 0.8) 100%);
-  --ep-surface: #f5f5f5;
+  --ep-frost: rgb(255 255 255 / 0.7);
+  --ep-surface: #f4f5f7;
   --ep-raised: rgb(0 0 0 / 0.045);
   --ep-field: #ffffff;
   --ep-line: #e3e3e3;
@@ -135,12 +141,12 @@
   --ep-glass-line: rgb(0 0 0 / 0.1);
   --ep-raised-line: rgb(0 0 0 / 0.14);
   --ep-fg: #0d0d0d;
-  --ep-fg-muted: #4d4d4d;
-  --ep-fg-subtle: #666666;
-  --ep-accent: #20d761;
-  --ep-accent-hover: #1cc457;
+  --ep-fg-muted: #4a4f58;
+  --ep-fg-subtle: #646a74;
+  --ep-accent: #2ec866;
+  --ep-accent-hover: #1ba94c;
   --ep-accent-fg: #0d0d0d;
-  --ep-accent-text: #0b7a33;
+  --ep-accent-text: #12803a;
   --ep-accent-tint: #dcf7e6;
   --ep-link: #1f4fd6;
   --ep-danger: #d1242f;
@@ -194,13 +200,30 @@
   background-attachment: fixed;
 }
 
-/* The translucent card of references 1-3. */
+/* The frosted main card of references 1-3. */
 @utility glass-card {
   background-image: var(--ep-glass);
   border: 1px solid var(--ep-glass-line);
   border-radius: var(--radius-card);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  backdrop-filter: blur(24px) saturate(140%);
+}
+
+/* Frosted inner surfaces: the duration box and the accordion cards (references 1-3). */
+@utility glass-panel {
+  background-color: var(--ep-frost);
+  border: 1px solid var(--ep-raised-line);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+/* Uppercase, tracked table heads of references 1 and 4 (NO., SECTION, QUESTIONS, TYPE, ACTION). */
+@utility table-head {
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ep-fg-subtle);
 }
 
 /* PRD ACC-3: accessibility mode enlarges the base font for the exam screens. */

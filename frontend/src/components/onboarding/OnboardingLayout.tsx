@@ -29,7 +29,7 @@ export function OnboardingLayout({ examTitle, timing, links, step, totalSteps, a
           <Brand size="lg" />
           <h1 className="mt-[44px] text-display font-bold">{examTitle}</h1>
           {timing ? (
-            <div className="mt-10 rounded-box border border-raised-line bg-raised px-[19px] py-[18px] lg:mt-auto">
+            <div className="glass-panel mt-10 rounded-box px-[19px] py-[18px] lg:mt-auto">
               <p className="flex items-center gap-1.5 font-semibold text-fg">
                 <ClockIcon size={16} />
                 Test duration: {timing.durationMinutes} minutes
