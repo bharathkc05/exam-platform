@@ -13,6 +13,8 @@ const STUDENTS = Number(__ENV.STUDENTS || 300);
 const LEAD_MINUTES = Number(__ENV.LEAD_MINUTES || 12);
 const DURATION_MINUTES = Number(__ENV.EXAM_MINUTES || 45);
 const PASSWORD = __ENV.STUDENT_PASSWORD || 'Load-Test-Pass-2026!';
+// Proctoring capabilities of the seeded exam, comma-separated (e.g. LOCKDOWN,WEBCAM_REQUIRED for a System Check run).
+const CAPABILITIES = (__ENV.CAPABILITIES || 'LOCKDOWN').split(',').map((c) => c.trim()).filter(Boolean);
 const ADMIN_EMAIL = __ENV.ADMIN_EMAIL;
 const ADMIN_PASSWORD = __ENV.ADMIN_PASSWORD;
 
@@ -97,7 +99,7 @@ export function setup() {
   const exam = ok(post('/api/exams', {
     title: `Load test ${run}`, paperId: paper.id, cohortIds: [cohort.id], candidateIds: [],
     entryOpensAt: t0.toISOString(), entryClosesAt: iso(15), hardCloseAt: iso(DURATION_MINUTES + 60),
-    durationMinutes: DURATION_MINUTES, preset: 'NONE', capabilities: ['LOCKDOWN'], snapshotLeadMinutes: 10,
+    durationMinutes: DURATION_MINUTES, preset: 'NONE', capabilities: CAPABILITIES, snapshotLeadMinutes: 10,
     resultReleaseMode: 'MANUAL', resultVisibility: 'SCORE_ONLY',
   }), 'create exam', 201);
   ok(post(`/api/exams/${exam.id}/publish`), 'publish exam');
