@@ -27,6 +27,8 @@ import { LiveExamsPage } from '@/features/live/LiveExamsPage';
 import { LiveRoomPage } from '@/features/live/LiveRoomPage';
 import { ResultPage } from '@/features/results/ResultPage';
 import { SystemCheckPage } from '@/features/system-check/SystemCheckPage';
+import '@fontsource-variable/manrope';
+import { initTheme } from '@/lib/theme';
 import './index.css';
 
 const queryClient = new QueryClient({
@@ -125,6 +127,7 @@ const router = createBrowserRouter([
   },
 ]);
 
+initTheme();
 const root = document.getElementById('root');
 if (root) {
   createRoot(root).render(

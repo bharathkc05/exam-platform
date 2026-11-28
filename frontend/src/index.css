@@ -1,12 +1,206 @@
 @import 'tailwindcss';
+@import './styles/legacy-theme.css';
 
-:root {
-  color-scheme: light;
-  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+/*
+ * Design system (UI references 1-5). Every color, radius and size used by the screens comes from these tokens:
+ * - semantic colors are CSS variables, switched by <html data-theme="dark|light"> (dark is the default);
+ * - Tailwind utilities read them: bg-canvas, bg-surface, bg-raised, bg-field, border-line, border-control,
+ *   text-fg, text-fg-muted, text-fg-subtle, bg-accent, text-accent-fg, text-accent, text-link, text-danger, ...
+ * Measured from the references at 1920 px: grey ramp #0d0d0d / #1a1a1a / #333 / #4d4d4d / #808080 / #999 / #b3b3b3 /
+ * #ccc / #fafafa, one green call to action #20d761 with dark text, red required marker #f94951.
+ * Deliberate deviation: the reference link blue (#3361e5) has 3.1:1 contrast on the dark card; links use #7090ff
+ * (5.2:1) to meet WCAG 2.1 AA (NFR-8).
+ */
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+@theme inline {
+  --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue',
+    Arial, sans-serif;
+
+  --color-canvas: var(--ep-canvas);
+  --color-backdrop: var(--ep-backdrop);
+  --color-surface: var(--ep-surface);
+  --color-raised: var(--ep-raised);
+  --color-field: var(--ep-field);
+  --color-line: var(--ep-line);
+  --color-line-strong: var(--ep-line-strong);
+  --color-control: var(--ep-control);
+  --color-glass-line: var(--ep-glass-line);
+  --color-raised-line: var(--ep-raised-line);
+  --color-fg: var(--ep-fg);
+  --color-fg-muted: var(--ep-fg-muted);
+  --color-fg-subtle: var(--ep-fg-subtle);
+  --color-accent: var(--ep-accent);
+  --color-accent-hover: var(--ep-accent-hover);
+  --color-accent-fg: var(--ep-accent-fg);
+  --color-accent-text: var(--ep-accent-text);
+  --color-accent-tint: var(--ep-accent-tint);
+  --color-link: var(--ep-link);
+  --color-danger: var(--ep-danger);
+  --color-danger-tint: var(--ep-danger-tint);
+  --color-warning: var(--ep-warning);
+  --color-warning-tint: var(--ep-warning-tint);
+  --color-info: var(--ep-info);
+  --color-info-tint: var(--ep-info-tint);
+  --color-disabled: var(--ep-disabled);
+  --color-disabled-fg: var(--ep-disabled-fg);
+  --color-inverse: var(--ep-inverse);
+  --color-inverse-fg: var(--ep-inverse-fg);
+  --color-dot: var(--ep-dot);
+  --color-dot-active: var(--ep-dot-active);
 }
 
-body {
-  @apply bg-slate-100 text-slate-900 antialiased;
+@theme {
+  /* Type scale (px at 1920 wide): event title 44/54 bold, card heading 28/36 bold, section 20/28,
+     body 16/24, agreement text 15/23, table heads and captions 14/20. */
+  --text-display: 2.75rem;
+  --text-display--line-height: 3.375rem;
+  --text-display--letter-spacing: -0.01em;
+  --text-title: 1.75rem;
+  --text-title--line-height: 2.25rem;
+  --text-section: 1.25rem;
+  --text-section--line-height: 1.75rem;
+  --text-body: 1rem;
+  --text-body--line-height: 1.5rem;
+  --text-note: 0.9375rem;
+  --text-note--line-height: 1.4375rem;
+  --text-caption: 0.875rem;
+  --text-caption--line-height: 1.25rem;
+
+  /* Radii: inputs and buttons 6, panels 10, info boxes 12, the main glass card 16. */
+  --radius-field: 0.375rem;
+  --radius-panel: 0.625rem;
+  --radius-box: 0.75rem;
+  --radius-card: 1rem;
+}
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --ep-canvas: #0d0d0d;
+  --ep-backdrop: #121418;
+  --ep-backdrop-image:
+    radial-gradient(ellipse 60% 55% at 0% 0%, rgb(26 92 84 / 0.32), transparent 70%),
+    radial-gradient(ellipse 55% 50% at 100% 0%, rgb(24 60 120 / 0.34), transparent 70%),
+    radial-gradient(ellipse 50% 45% at 100% 100%, rgb(22 70 60 / 0.18), transparent 70%);
+  --ep-glass: linear-gradient(180deg, rgb(255 255 255 / 0.13) 0%, rgb(255 255 255 / 0.05) 40%, rgb(255 255 255 / 0.06) 100%);
+  --ep-surface: #1a1a1a;
+  --ep-raised: rgb(255 255 255 / 0.11);
+  --ep-field: #0d0d0d;
+  --ep-line: #333333;
+  --ep-line-strong: #4d4d4d;
+  --ep-control: #808080;
+  --ep-glass-line: rgb(255 255 255 / 0.2);
+  --ep-raised-line: rgb(255 255 255 / 0.3);
+  --ep-fg: #fafafa;
+  --ep-fg-muted: #b3b3b3;
+  --ep-fg-subtle: #999999;
+  --ep-accent: #20d761;
+  --ep-accent-hover: #1cc457;
+  --ep-accent-fg: #0d0d0d;
+  --ep-accent-text: #20d761;
+  --ep-accent-tint: #0f280e;
+  --ep-link: #7090ff;
+  --ep-danger: #f94951;
+  --ep-danger-tint: #2a1012;
+  --ep-warning: #f5c451;
+  --ep-warning-tint: #2a2108;
+  --ep-info: #7fb6ff;
+  --ep-info-tint: #0e1d2e;
+  --ep-disabled: #4d4d4d;
+  --ep-disabled-fg: #999999;
+  --ep-inverse: #fafafa;
+  --ep-inverse-fg: #0d0d0d;
+  --ep-dot: #4d4d4d;
+  --ep-dot-active: #cccccc;
+}
+
+/* Light theme: the same structure with the ramp inverted; green keeps dark text, accents darken for contrast. */
+[data-theme='light'] {
+  color-scheme: light;
+  --ep-canvas: #ffffff;
+  --ep-backdrop: #f3f5f7;
+  --ep-backdrop-image:
+    radial-gradient(ellipse 60% 55% at 0% 0%, rgb(32 160 140 / 0.14), transparent 70%),
+    radial-gradient(ellipse 55% 50% at 100% 0%, rgb(48 96 200 / 0.12), transparent 70%),
+    radial-gradient(ellipse 50% 45% at 100% 100%, rgb(32 160 120 / 0.08), transparent 70%);
+  --ep-glass: linear-gradient(180deg, rgb(255 255 255 / 0.92) 0%, rgb(255 255 255 / 0.8) 100%);
+  --ep-surface: #f5f5f5;
+  --ep-raised: rgb(0 0 0 / 0.045);
+  --ep-field: #ffffff;
+  --ep-line: #e3e3e3;
+  --ep-line-strong: #cccccc;
+  --ep-control: #808080;
+  --ep-glass-line: rgb(0 0 0 / 0.1);
+  --ep-raised-line: rgb(0 0 0 / 0.14);
+  --ep-fg: #0d0d0d;
+  --ep-fg-muted: #4d4d4d;
+  --ep-fg-subtle: #666666;
+  --ep-accent: #20d761;
+  --ep-accent-hover: #1cc457;
+  --ep-accent-fg: #0d0d0d;
+  --ep-accent-text: #0b7a33;
+  --ep-accent-tint: #dcf7e6;
+  --ep-link: #1f4fd6;
+  --ep-danger: #d1242f;
+  --ep-danger-tint: #fdecee;
+  --ep-warning: #8a5a00;
+  --ep-warning-tint: #fff4d6;
+  --ep-info: #1f4fd6;
+  --ep-info-tint: #e8f0ff;
+  --ep-disabled: #e0e0e0;
+  --ep-disabled-fg: #8c8c8c;
+  --ep-inverse: #0d0d0d;
+  --ep-inverse-fg: #fafafa;
+  --ep-dot: #cccccc;
+  --ep-dot-active: #4d4d4d;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv11', 'ss01';
+  }
+
+  body {
+    background-color: var(--ep-canvas);
+    color: var(--ep-fg);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  a {
+    text-underline-offset: 3px;
+  }
+
+  ::placeholder {
+    color: var(--ep-fg-subtle);
+    opacity: 1;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ep-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* The onboarding backdrop (references 1-3): near-black with teal and navy glows at the top corners. */
+@utility backdrop-app {
+  background-color: var(--ep-backdrop);
+  background-image: var(--ep-backdrop-image);
+  background-attachment: fixed;
+}
+
+/* The translucent card of references 1-3. */
+@utility glass-card {
+  background-image: var(--ep-glass);
+  border: 1px solid var(--ep-glass-line);
+  border-radius: var(--radius-card);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
 }
 
 /* PRD ACC-3: accessibility mode enlarges the base font for the exam screens. */
