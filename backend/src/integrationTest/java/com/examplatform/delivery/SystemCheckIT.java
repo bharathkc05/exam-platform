@@ -37,6 +37,25 @@ class SystemCheckIT extends AttemptItSupport {
     }
 
     @Test
+    @DisplayName("SYS-5: the test format lists the candidate's sections with question counts, without any question content")
+    void testFormat() throws Exception {
+        OpenExam exam = openExam(1);
+        UUID attempt = attemptOf(exam.examId(), exam.candidate().userId());
+
+        JsonNode config = read(api.get("/api/attempts/" + attempt + "/system-check/config", exam.candidate().session())
+                .andExpect(status().isOk()));
+
+        JsonNode sections = config.get("sections");
+        assertThat(sections.size()).isPositive();
+        int snapshotItems = jdbc.sql("""
+                        SELECT sum(jsonb_array_length(s -> 'items'))::int FROM delivery.paper_snapshots p,
+                               jsonb_array_elements(p.content -> 'sections') s WHERE p.attempt_id = :id
+                        """).param("id", attempt).query(Integer.class).single();
+        assertThat(sections.valueStream().mapToInt(s -> s.get("questions").asInt()).sum()).isEqualTo(snapshotItems);
+        assertThat(sections.get(0).propertyNames()).containsExactlyInAnyOrder("ordinal", "title", "questions");
+    }
+
+    @Test
     @DisplayName("SYS-4: the honesty declaration is versioned, audited with the hash of its text, and leaves the attempt as it was")
     void honestyDeclaration() throws Exception {
         OpenExam exam = openExam(1);

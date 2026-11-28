@@ -91,6 +91,10 @@ export interface SystemCheckConfig {
   examOwnerContact: string;
   /** PRD SYS-4: the honesty declaration shown on the details step (server-owned wording). */
   declaration: { version: string; text: string };
+  /** PRD SYS-5: the exam's own instructions, or null. */
+  instructions: string | null;
+  /** PRD SYS-5: the candidate's sections and question counts; empty until their paper snapshot exists. */
+  sections: { ordinal: number; title: string; questions: number }[];
 }
 
 export interface StepOutcome {

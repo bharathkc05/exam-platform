@@ -61,7 +61,7 @@ export function CandidateDetailsPage() {
       totalSteps={TOTAL_STEPS}
       links={<Link to="/me/privacy" className="text-link underline">Privacy &amp; my data</Link>}
       actions={<>
-        <Button variant="secondary" size="lg" onClick={() => navigate('/')}>Back</Button>
+        <Button variant="secondary" size="lg" onClick={() => navigate(`/attempts/${attemptId}/instructions`)}>Back</Button>
         <Button size="lg" disabled={!agreed || declare.isPending} onClick={() => declare.mutate(declaration.version)}>
           {declare.isPending ? 'Saving…' : 'Continue'}
         </Button>

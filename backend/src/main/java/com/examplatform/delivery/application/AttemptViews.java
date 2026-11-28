@@ -122,13 +122,29 @@ public final class AttemptViews {
     public record DeclarationRecorded(String version, String sha256) {
     }
 
+    /** PRD SYS-5: one row of the pre-test "Test format" table; titles and counts only, never question content. */
+    public record FormatSection(int ordinal, String title, int questions) {
+    }
+
+    /**
+     * @param instructions the exam's own instructions (PRD SYS-5), or null
+     * @param sections     the candidate's sections from their paper snapshot; empty until the snapshot exists
+     */
     public record SystemCheckConfig(UUID attemptId, String examTitle,
                                     AttemptState state, Instant serverTime,
                                     Instant checkOpensAt, Instant checkClosesAt, Instant checkValidUntil,
                                     List<CheckStep> requiredSteps, Thresholds thresholds, ConsentNoticeView consent,
-                                    String examOwnerContact, DeclarationView declaration) {
+                                    String examOwnerContact, DeclarationView declaration, String instructions,
+                                    List<FormatSection> sections) {
         public SystemCheckConfig {
             requiredSteps = List.copyOf(requiredSteps);
+            sections = List.copyOf(sections);
+        }
+
+        SystemCheckConfig withSections(List<FormatSection> list) {
+            return new SystemCheckConfig(attemptId, examTitle, state, serverTime, checkOpensAt, checkClosesAt,
+                    checkValidUntil, requiredSteps, thresholds, consent, examOwnerContact, declaration, instructions,
+                    list);
         }
     }
 

@@ -1879,6 +1879,7 @@ Effective Judge0 concurrency = `min(Σ consumer threads, semaphore permits)`, wh
 | GET `/api/attempts/{id}/system-check/config` | STUDENT | |
 | POST `/api/attempts/{id}/baseline/presign` | STUDENT | |
 | POST `/api/attempts/{id}/consent` | STUDENT | |
+| GET `/api/attempts/{id}/system-check/config` (additions) | STUDENT | also returns `declaration` (SYS-4), the exam's `instructions` and `sections` `[{ordinal, title, questions}]` from the candidate's snapshot (SYS-5) |
 | POST `/api/attempts/{id}/declaration` | STUDENT | `{version}`; audited as HONESTY_DECLARED with the text's SHA-256 (PRD SYS-4) |
 | POST `/api/attempts/{id}/system-check` | STUDENT | → READY |
 | POST `/api/attempts/{id}/start` | STUDENT | `{accessCode?}` → state + current section. On a running attempt it resumes (same session) or takes over after the lock lapsed (DEVICE_CHANGE) (M5) |

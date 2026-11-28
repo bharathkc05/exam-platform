@@ -99,7 +99,7 @@ function ExamRow({ exam, now }: { exam: MyExam; now: number }) {
           ) : null}
         {running ? <LinkButton to={`/attempts/${exam.attemptId}`}>Resume test</LinkButton> : null}
         {!running && checkOpen && !ended ? (
-          <LinkButton to={exam.attemptStatus === 'READY' ? `/attempts/${exam.attemptId}/check` : `/attempts/${exam.attemptId}/details`}
+          <LinkButton to={exam.attemptStatus === 'READY' ? `/attempts/${exam.attemptId}/check` : `/attempts/${exam.attemptId}/instructions`}
             variant={exam.attemptStatus === 'READY' ? 'secondary' : 'primary'}>
             {exam.attemptStatus === 'READY' ? 'Re-run check' : 'Get ready'}
           </LinkButton>

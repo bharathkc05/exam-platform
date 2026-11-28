@@ -113,7 +113,7 @@ public class SystemCheckService {
 
     /** {@code GET /system-check/config}: required steps, thresholds and the consent notice. */
     public AttemptViews.SystemCheckConfig config(CurrentUser user, UUID attemptId) {
-        return commands.run(user, attemptId, "SYSTEM_CHECK_CONFIG", RequestOrigin.system(), () -> {
+        AttemptViews.SystemCheckConfig base = commands.run(user, attemptId, "SYSTEM_CHECK_CONFIG", RequestOrigin.system(), () -> {
             ExamAttempt attempt = commands.owned(attemptId, user);
             Exam exam = exam(attempt);
             AttemptViews.ConsentNoticeView consent = exam.consentVersion().map(version -> {
@@ -125,8 +125,26 @@ public class SystemCheckService {
             return new AttemptViews.SystemCheckConfig(attemptId, exam.title(), attempt.state(), clock.instant(),
                     checkOpensAt(exam), exam.window().entryClosesAt(), attempt.checkValidUntil(),
                     requiredSteps(exam.capabilities()), thresholds(exam.capabilities()), consent, ownerContact(exam),
-                    new AttemptViews.DeclarationView(HonestyDeclaration.CURRENT_VERSION, HonestyDeclaration.TEXT));
+                    new AttemptViews.DeclarationView(HonestyDeclaration.CURRENT_VERSION, HonestyDeclaration.TEXT),
+                    exam.settings().instructions(), List.of());
         });
+        return base.withSections(sections(user, attemptId, base.state()));
+    }
+
+    /**
+     * PRD SYS-5: the candidate's own sections and question counts (pools already expanded), from their snapshot. A
+     * candidate who opens the pre-test pages before the job reached them gets their snapshot now (F22), as the
+     * System Check would; if that is not possible yet the list stays empty.
+     */
+    private List<AttemptViews.FormatSection> sections(CurrentUser user, UUID attemptId, AttemptState state) {
+        if (state == AttemptState.NOT_STARTED || state == AttemptState.READY) {
+            ensureSnapshot(user, attemptId);
+        }
+        return store.snapshot(attemptId)
+                .map(snapshot -> snapshot.sections().stream()
+                        .map(s -> new AttemptViews.FormatSection(s.ordinal(), s.title(), s.items().size()))
+                        .toList())
+                .orElse(List.of());
     }
 
     /** PRD §5.6 step 7, PRV-1: records the decision with the hash of the exact text shown. */
