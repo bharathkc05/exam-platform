@@ -15,10 +15,14 @@ export type Phase =
   | 'needs-check'
   | 'error';
 
+/** The two workspace screens: the section's question list (reference 4) and one question (reference 5). */
+export type View = 'overview' | 'question';
+
 interface RuntimeState {
   phase: Phase;
   attempt: AttemptState | null;
   section: Section | null;
+  view: View;
   answers: Record<string, AnswerPayload>;
   visited: Record<string, true>;
   marked: Record<string, true>;
@@ -39,6 +43,7 @@ const initial = {
   phase: 'loading' as Phase,
   attempt: null,
   section: null,
+  view: 'overview' as View,
   answers: {},
   visited: {},
   marked: {},

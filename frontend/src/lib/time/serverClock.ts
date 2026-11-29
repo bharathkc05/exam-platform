@@ -32,6 +32,16 @@ export function formatRemaining(ms: number): string {
   return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
+/** The workspace timer pill (references 4/5): "59 min 53 sec", "1 hr 05 min 09 sec". */
+export function formatCountdown(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return hours > 0 ? `${hours} hr ${pad(minutes)} min ${pad(seconds)} sec` : `${minutes} min ${pad(seconds)} sec`;
+}
+
 /**
  * Keeps the best (lowest round-trip) recent sample, so one slow heartbeat ack does not skew the display by half
  * its latency. Samples older than `maxAgeMs` are dropped so clock drift is still followed.

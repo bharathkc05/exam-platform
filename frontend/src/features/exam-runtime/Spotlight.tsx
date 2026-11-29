@@ -15,18 +15,18 @@ export function Spotlight({ enabled, radius, children }: { enabled: boolean; rad
     : 'linear-gradient(transparent, transparent)';
   return (
     <div
-      className="relative"
+      className="relative h-full"
       onPointerMove={(e) => {
         const box = e.currentTarget.getBoundingClientRect();
         setPointer({ x: e.clientX - box.left, y: e.clientY - box.top });
       }}
       onPointerLeave={() => setPointer(null)}
     >
-      <div style={{ maskImage: mask, WebkitMaskImage: mask }} data-testid="spotlight-mask">
+      <div style={{ maskImage: mask, WebkitMaskImage: mask }} className="h-full" data-testid="spotlight-mask">
         {children}
       </div>
       {pointer ? null : (
-        <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-slate-500">
+        <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-body text-fg-subtle">
           Move the pointer over the question to read it
         </p>
       )}

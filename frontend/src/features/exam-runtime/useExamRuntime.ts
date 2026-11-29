@@ -64,7 +64,7 @@ export function useExamRuntime(attemptId: string) {
         const sectionChanged = previous?.currentSection !== attempt.currentSection || !store.getState().section;
         if (sectionChanged || store.getState().phase === 'paused') {
           const section = await attemptApi.section(attemptId, attempt.currentSection);
-          store.getState().set({ section, currentIndex: sectionChanged ? 0 : store.getState().currentIndex });
+          store.getState().set(sectionChanged ? { section, currentIndex: 0, view: 'overview' } : { section });
         }
         store.getState().set({ phase: 'running' });
       }
@@ -96,6 +96,7 @@ export function useExamRuntime(attemptId: string) {
       section: started.section,
       answers: Object.fromEntries(shown),
       currentIndex: 0,
+      view: 'overview',
       message: null,
       phase: started.attempt.state === 'PAUSED_BY_PROCTOR' ? 'paused' : 'running',
     });
@@ -300,7 +301,7 @@ export function useExamRuntime(attemptId: string) {
     await sync.current?.flush(5_000);
     try {
       const started = await attemptApi.leaveSection(attemptId, attempt.currentSection);
-      store.getState().set({ attempt: started.attempt, section: started.section, currentIndex: 0 });
+      store.getState().set({ attempt: started.attempt, section: started.section, currentIndex: 0, view: 'overview' });
     } catch {
       await refresh();
     }

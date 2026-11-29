@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui';
+import { AlertCircleIcon } from '@/components/ui/icons';
 import type { Lockdown, Overlay } from './useLockdown';
 
 const COPY: Record<Overlay, { title: string; body: string; action?: string }> = {
@@ -31,13 +32,13 @@ export function BlockingOverlay({ overlay, lockdown }: { overlay: Overlay; lockd
     : overlay === 'CAMERA' ? lockdown.restartCamera : null;
   return (
     <div role="alertdialog" aria-modal="true" aria-labelledby="overlay-title"
-      className="flex flex-1 items-center justify-center bg-slate-100 p-6">
-      <div className="max-w-md rounded-md border border-slate-200 bg-white p-8 text-center shadow-sm">
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 text-2xl text-amber-700" aria-hidden>!</div>
-        <h2 id="overlay-title" className="mb-2 text-lg font-semibold text-slate-900">{copy.title}</h2>
-        <p className="mb-6 text-sm text-slate-600">{copy.body}</p>
-        {lockdown.message ? <p className="mb-4 text-sm text-red-700">{lockdown.message}</p> : null}
-        {copy.action && act ? <Button onClick={() => void act()}>{copy.action}</Button> : null}
+      className="flex flex-1 items-center justify-center bg-canvas p-6">
+      <div className="max-w-md rounded-box border border-line bg-surface p-8 text-center">
+        <AlertCircleIcon size={44} className="mx-auto mb-4 text-warning" />
+        <h2 id="overlay-title" className="mb-2 text-section font-semibold text-fg">{copy.title}</h2>
+        <p className="mb-6 text-note text-fg-muted">{copy.body}</p>
+        {lockdown.message ? <p className="mb-4 text-note text-danger">{lockdown.message}</p> : null}
+        {copy.action && act ? <Button size="md" onClick={() => void act()}>{copy.action}</Button> : null}
       </div>
     </div>
   );

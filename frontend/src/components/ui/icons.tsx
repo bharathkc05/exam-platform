@@ -145,3 +145,58 @@ export function AlertCircleIcon(props: IconProps) {
     </Svg>
   );
 }
+
+/** Bookmark (reference 4/5 "mark for review"); `filled` when the question is marked. */
+export function BookmarkIcon({ filled = false, ...props }: IconProps & { filled?: boolean }) {
+  return (
+    <Svg {...props}>
+      <path d="M6.5 3.5h11v17l-5.5-4-5.5 4v-17Z" fill={filled ? 'currentColor' : 'none'} />
+    </Svg>
+  );
+}
+
+export function HelpCircleIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6M12 17h.01" />
+    </Svg>
+  );
+}
+
+/** Panel with an arrow: back to the question list (reference 5, top of the rail). */
+export function PanelLeftIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="3" y="4.5" width="18" height="15" rx="2" />
+      <path d="M14.5 4.5v15M6.5 12h5M9.5 9.5 12 12l-2.5 2.5" />
+    </Svg>
+  );
+}
+
+/** A page with lines: the problem statement tab (reference 5). */
+export function FileTextIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="5" y="3" width="14" height="18" rx="2" />
+      <path d="M8.5 8h7M8.5 12h7M8.5 16h4" />
+    </Svg>
+  );
+}
+
+export function HandIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 10.5v-6a1.5 1.5 0 0 1 3 0V11M14 10.5v-4a1.5 1.5 0 0 1 3 0v7.5a7 7 0 0 1-7 7h-.5a6 6 0 0 1-4.7-2.3L3.4 15a1.5 1.5 0 0 1 2.3-1.9L8 15" />
+    </Svg>
+  );
+}
+
+export function LockIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="5" y="10.5" width="14" height="10" rx="2" />
+      <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+    </Svg>
+  );
+}

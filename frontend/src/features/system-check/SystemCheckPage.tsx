@@ -368,7 +368,7 @@ function PermissionsFlow({ attemptId, preTest }: { attemptId: string; preTest: E
       links={<Link to="/me/privacy" className="text-link underline">Privacy &amp; my data</Link>}
       actions={<>
         <Button variant="secondary" size="lg" onClick={() => navigate(`/attempts/${attemptId}/details`)}>Back</Button>
-        <Button size="lg" disabled={!canStart} onClick={() => navigate(`/attempts/${attemptId}`)}>Start Test</Button>
+        <Button size="lg" disabled={!canStart} onClick={() => navigate(`/attempts/${attemptId}`, { state: { autoStart: true } })}>Start Test</Button>
       </>}>
       <h2 className="text-title font-bold">Integrity Guidelines</h2>
       <p className="mt-2 text-fg-muted">
