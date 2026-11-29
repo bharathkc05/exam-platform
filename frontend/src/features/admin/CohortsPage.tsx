@@ -19,11 +19,11 @@ export function CohortsPage() {
       {cohorts.data && cohorts.data.length > 0 ? (
         <Table head={['Code', 'Name', 'Members', 'Created']}>
           {cohorts.data.map((c) => (
-            <tr key={c.id} className="hover:bg-slate-50">
-              <td className="px-4 py-3 font-semibold"><Link to={`/admin/cohorts/${c.id}`} className="text-emerald-700 hover:underline">{c.code}</Link></td>
+            <tr key={c.id} className="hover:bg-fg/5">
+              <td className="px-4 py-3 font-semibold"><Link to={`/admin/cohorts/${c.id}`} className="text-accent-text hover:underline">{c.code}</Link></td>
               <td className="px-4 py-3">{c.name}</td>
               <td className="px-4 py-3">{c.memberCount}</td>
-              <td className="px-4 py-3 text-slate-600">{formatDateTime(c.createdAt)}</td>
+              <td className="px-4 py-3 text-fg-muted">{formatDateTime(c.createdAt)}</td>
             </tr>
           ))}
         </Table>
@@ -91,25 +91,25 @@ export function CohortDetailPage() {
           {members.map((m) => (
             <tr key={m.id}>
               <td className="px-4 py-2 font-medium">{m.fullName}</td>
-              <td className="px-4 py-2 text-slate-600">{m.email}</td>
-              <td className="px-4 py-2 text-slate-600">{m.externalId ?? '—'}</td>
+              <td className="px-4 py-2 text-fg-muted">{m.email}</td>
+              <td className="px-4 py-2 text-fg-muted">{m.externalId ?? '—'}</td>
               <td className="px-4 py-2 text-right">
-                <button type="button" className="text-sm text-slate-500 hover:text-red-700" onClick={() => void save(members.filter((x) => x.id !== m.id).map((x) => x.id))}>Remove</button>
+                <button type="button" className="text-sm text-fg-subtle hover:text-danger" onClick={() => void save(members.filter((x) => x.id !== m.id).map((x) => x.id))}>Remove</button>
               </td>
             </tr>
           ))}
         </Table>
-        <div className="rounded-md border border-slate-200 bg-white p-4">
+        <div className="rounded-md border border-line bg-surface p-4">
           <h2 className="mb-3 font-semibold">Add students</h2>
           <form className="mb-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); void search(); }}>
             <input className={INPUT} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, email or ID" aria-label="Search students" />
             <Button type="submit" variant="secondary">Search</Button>
           </form>
-          <ul className="divide-y divide-slate-100 text-sm">
+          <ul className="divide-y divide-line text-sm">
             {results.filter((r) => !members.some((m) => m.id === r.id)).map((r) => (
               <li key={r.id} className="flex items-center justify-between py-2">
-                <span>{r.fullName}<span className="block text-xs text-slate-500">{r.email}</span></span>
-                <button type="button" className="font-medium text-emerald-700 hover:underline" onClick={() => void save([...members.map((m) => m.id), r.id])}>Add</button>
+                <span>{r.fullName}<span className="block text-xs text-fg-subtle">{r.email}</span></span>
+                <button type="button" className="font-medium text-accent-text hover:underline" onClick={() => void save([...members.map((m) => m.id), r.id])}>Add</button>
               </li>
             ))}
           </ul>

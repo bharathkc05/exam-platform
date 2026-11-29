@@ -14,11 +14,11 @@ import { useStaffRoom, type Feed, type RoomStatus } from './useStaffRoom';
 
 const BAND_TONE = { HIGH: 'red', MEDIUM: 'amber', LOW: 'neutral' } as const;
 const QUALITY: Record<ConnectionQuality, { dot: string; text: string }> = {
-  [ConnectionQuality.Excellent]: { dot: 'bg-emerald-400', text: 'excellent connection' },
-  [ConnectionQuality.Good]: { dot: 'bg-emerald-400', text: 'good connection' },
-  [ConnectionQuality.Poor]: { dot: 'bg-amber-400', text: 'poor connection' },
-  [ConnectionQuality.Lost]: { dot: 'bg-red-500', text: 'connection lost' },
-  [ConnectionQuality.Unknown]: { dot: 'bg-slate-400', text: 'connection unknown' },
+  [ConnectionQuality.Excellent]: { dot: 'bg-accent', text: 'excellent connection' },
+  [ConnectionQuality.Good]: { dot: 'bg-accent', text: 'good connection' },
+  [ConnectionQuality.Poor]: { dot: 'bg-warning', text: 'poor connection' },
+  [ConnectionQuality.Lost]: { dot: 'bg-danger', text: 'connection lost' },
+  [ConnectionQuality.Unknown]: { dot: 'bg-control', text: 'connection unknown' },
 };
 
 /** PRD LIV-2/LIV-8: the proctor grid (low layers) with a focus view (high layers) on one candidate. */
@@ -78,11 +78,11 @@ export function LiveRoomPage() {
     <WorkspaceShell>
       <PageHeading crumb={<Link to="/live" className="hover:underline">Live monitoring</Link>} title={g.title}
         actions={<RoomBadge status={room.status} />} />
-      <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-slate-600">
-        <span><strong className="text-slate-900">{running}</strong> in progress</span>
-        <span><strong className="text-slate-900">{streaming}</strong> streaming</span>
-        <span><strong className={flagged ? 'text-red-700' : 'text-slate-900'}>{flagged}</strong> flagged</span>
-        {lonely > 0 ? <span className="font-medium text-amber-700">{lonely} unattended</span> : null}
+      <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-fg-muted">
+        <span><strong className="text-fg">{running}</strong> in progress</span>
+        <span><strong className="text-fg">{streaming}</strong> streaming</span>
+        <span><strong className={flagged ? 'text-danger' : 'text-fg'}>{flagged}</strong> flagged</span>
+        {lonely > 0 ? <span className="font-medium text-warning">{lonely} unattended</span> : null}
         <span>Closes {formatDateTime(g.effectiveCloseAt)}</span>
         <input className={`${INPUT} ml-auto max-w-xs`} placeholder="Find a candidate" aria-label="Find a candidate"
           value={filter} onChange={(e) => setFilter(e.target.value)} />
@@ -159,7 +159,7 @@ function Placeholder({ tile, feed }: { tile: Tile; feed?: Feed }) {
   const text = !tile.attemptId ? 'Not started'
     : tile.state !== 'IN_PROGRESS' && tile.state !== 'PAUSED_BY_PROCTOR' ? label(tile.state)
       : tile.connected === false ? 'Not connected' : feed ? 'No camera' : 'Waiting for video…';
-  return <span className="text-sm text-slate-400">{text}</span>;
+  return <span className="text-sm text-fg-subtle">{text}</span>;
 }
 
 function CandidateTile({ tile, feed, staff, handRaised, onFocus }: {
@@ -170,8 +170,8 @@ function CandidateTile({ tile, feed, staff, handRaised, onFocus }: {
   const name = tile.name ?? 'Candidate';
   return (
     <button type="button" onClick={onFocus} disabled={!onFocus} aria-label={`${name}: ${label(tile.state)}, ${tile.band.toLowerCase()} risk. Open focus view`}
-      className={`block w-full overflow-hidden rounded-md border bg-white text-left shadow-sm transition hover:shadow-md disabled:cursor-default
-        ${tile.band === 'HIGH' ? 'border-red-400' : alone ? 'border-amber-400' : 'border-slate-200'}`}>
+      className={`block w-full overflow-hidden rounded-md border bg-surface text-left shadow-sm transition hover:shadow-md disabled:cursor-default
+        ${tile.band === 'HIGH' ? 'border-danger' : alone ? 'border-warning' : 'border-line'}`}>
       <div className="relative flex aspect-video items-center justify-center bg-slate-900">
         {feed?.camera ? <TrackVideo track={feed.camera} label={`${name} webcam`} className="h-full w-full object-cover" /> : <Placeholder tile={tile} feed={feed} />}
         {feed?.screen ? (
@@ -181,7 +181,7 @@ function CandidateTile({ tile, feed, staff, handRaised, onFocus }: {
         ) : null}
         <span className="absolute left-2 top-2 flex gap-1">
           <StateTag state={tile.state} />
-          {handRaised ? <span className="rounded bg-amber-500 px-1.5 text-xs font-semibold text-white">Hand raised</span> : null}
+          {handRaised ? <span className="rounded bg-warning px-1.5 text-xs font-semibold text-[#0b0c0e]">Hand raised</span> : null}
         </span>
         <span className="absolute right-2 top-2 flex items-center gap-1 rounded bg-black/60 px-1.5 py-0.5 text-[11px] text-white" title={quality.text}>
           <span className={`h-2 w-2 rounded-full ${quality.dot}`} aria-hidden /><span className="sr-only">{quality.text}</span>
@@ -190,14 +190,14 @@ function CandidateTile({ tile, feed, staff, handRaised, onFocus }: {
       </div>
       <div className="space-y-1 px-3 py-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="truncate font-semibold text-slate-900">{name}</span>
+          <span className="truncate font-semibold text-fg">{name}</span>
           <Tag tone={BAND_TONE[tile.band]}>{tile.band.toLowerCase()}</Tag>
         </div>
-        <p className="truncate text-xs text-slate-500">
+        <p className="truncate text-xs text-fg-subtle">
           {tile.externalId ?? '—'}
-          {tile.lastFlagCode ? <> · <span className="text-slate-700">{label(tile.lastFlagCode)}</span> {ago(tile.lastFlagAt)}</> : null}
+          {tile.lastFlagCode ? <> · <span className="text-fg-muted">{label(tile.lastFlagCode)}</span> {ago(tile.lastFlagAt)}</> : null}
         </p>
-        {alone ? <p className="text-xs font-medium text-amber-700">Unattended: no assigned proctor is online</p> : null}
+        {alone ? <p className="text-xs font-medium text-warning">Unattended: no assigned proctor is online</p> : null}
       </div>
     </button>
   );
@@ -224,7 +224,7 @@ function FocusView({ tile, feed, staff, onClose, hand, onDismissHand }: {
     <div className="fixed inset-0 z-50 flex flex-col bg-slate-950/95 p-4 text-white" role="dialog" aria-modal="true" aria-label={`Focus view: ${name}`}>
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <h2 className="text-lg font-semibold">{name}</h2>
-        <span className="text-sm text-slate-400">{tile.externalId}</span>
+        <span className="text-sm text-fg-subtle">{tile.externalId}</span>
         <StateTag state={tile.state} />
         <Tag tone={BAND_TONE[tile.band]}>{tile.band.toLowerCase()} risk{tile.score !== null ? ` · ${tile.score}` : ''}</Tag>
         {tile.lastFlagCode ? <span className="text-sm text-slate-300">Last flag: {label(tile.lastFlagCode)} {ago(tile.lastFlagAt)}</span> : null}
@@ -234,22 +234,22 @@ function FocusView({ tile, feed, staff, onClose, hand, onDismissHand }: {
       <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[2fr_1fr]">
         <section className="flex min-h-0 items-center justify-center rounded bg-black" aria-label="Screen">
           {feed?.screen ? <TrackVideo track={feed.screen} label={`${name} screen`} className="max-h-full w-full object-contain" videoRef={setScreen} />
-            : <span className="text-slate-500">No screen feed</span>}
+            : <span className="text-fg-subtle">No screen feed</span>}
         </section>
         <div className="flex min-h-0 flex-col gap-4">
           <section className="flex aspect-video items-center justify-center rounded bg-black" aria-label="Webcam">
             {feed?.camera ? <TrackVideo track={feed.camera} label={`${name} webcam`} className="h-full w-full object-cover" videoRef={setWebcam} />
-              : <span className="text-slate-500">No webcam feed</span>}
+              : <span className="text-fg-subtle">No webcam feed</span>}
           </section>
           <dl className="space-y-2 rounded bg-slate-900 p-4 text-sm">
-            <div className="flex justify-between"><dt className="text-slate-400">Connection</dt><dd>{QUALITY[feed?.quality ?? ConnectionQuality.Unknown].text}</dd></div>
-            <div className="flex justify-between"><dt className="text-slate-400">Webcam / screen</dt><dd>{tile.camera ? 'on' : 'off'} / {tile.screen ? 'on' : 'off'}</dd></div>
-            <div className="flex justify-between"><dt className="text-slate-400">Proctors</dt>
+            <div className="flex justify-between"><dt className="text-fg-subtle">Connection</dt><dd>{QUALITY[feed?.quality ?? ConnectionQuality.Unknown].text}</dd></div>
+            <div className="flex justify-between"><dt className="text-fg-subtle">Webcam / screen</dt><dd>{tile.camera ? 'on' : 'off'} / {tile.screen ? 'on' : 'off'}</dd></div>
+            <div className="flex justify-between"><dt className="text-fg-subtle">Proctors</dt>
               <dd className="text-right">{proctors.map((p) => `${p.name ?? 'Proctor'}${p.online ? '' : ' (offline)'}`).join(', ') || '—'}</dd></div>
           </dl>
           <ActionBar tile={tile} videos={{ webcam, screen }} hand={hand ? { id: hand.id, body: hand.body } : null}
             onDismissHand={() => hand && onDismissHand(hand.id)} />
-          <p className="text-xs text-slate-400">Live video is not recorded (PRD LIV-7); Capture now stores still frames as evidence.</p>
+          <p className="text-xs text-fg-subtle">Live video is not recorded (PRD LIV-7); Capture now stores still frames as evidence.</p>
         </div>
       </div>
     </div>

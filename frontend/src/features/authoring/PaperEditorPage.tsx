@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { Alert, Button, Card, Field, INPUT, Modal, Spinner, Tag } from '@/components/ui';
+import { Alert, Button, Card, Field, FILTER, INPUT, Modal, Spinner, Tag } from '@/components/ui';
 import { ApiError, type FieldError } from '@/lib/api/client';
 import { authoringApi, useBanks, useQuestion } from './api';
 import { ExaminerShell, PageHeading } from '@/components/WorkspaceShell';
@@ -130,11 +130,11 @@ function Editor({ paper }: { paper: Paper | null }) {
           {input.sections.map((section, s) => (
             <Card key={s} title={`Section ${s + 1}`} actions={
               <div className="flex gap-1 text-sm">
-                <button type="button" className="px-2 text-slate-500 hover:text-slate-900 disabled:opacity-30" disabled={s === 0}
+                <button type="button" className="px-2 text-fg-subtle hover:text-fg disabled:opacity-30" disabled={s === 0}
                   aria-label={`Move section ${s + 1} up`} onClick={() => setInput((p) => ({ ...p, sections: move(p.sections, s, s - 1) }))}>↑</button>
-                <button type="button" className="px-2 text-slate-500 hover:text-slate-900 disabled:opacity-30" disabled={s === input.sections.length - 1}
+                <button type="button" className="px-2 text-fg-subtle hover:text-fg disabled:opacity-30" disabled={s === input.sections.length - 1}
                   aria-label={`Move section ${s + 1} down`} onClick={() => setInput((p) => ({ ...p, sections: move(p.sections, s, s + 1) }))}>↓</button>
-                <button type="button" className="px-2 text-slate-500 hover:text-red-700 disabled:opacity-30" disabled={input.sections.length <= 1}
+                <button type="button" className="px-2 text-fg-subtle hover:text-danger disabled:opacity-30" disabled={input.sections.length <= 1}
                   onClick={() => setInput((p) => ({ ...p, sections: p.sections.filter((_, i) => i !== s) }))}>Remove</button>
               </div>
             }>
@@ -150,26 +150,26 @@ function Editor({ paper }: { paper: Paper | null }) {
                   onChange={(e) => setSection(s, { instructions: e.target.value || null })} />
               </Field>
               <label className="mb-4 flex items-center gap-2 text-sm">
-                <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={section.shuffleItems}
+                <input type="checkbox" className="h-4 w-4 accent-accent" checked={section.shuffleItems}
                   onChange={(e) => setSection(s, { shuffleItems: e.target.checked })} />
                 Shuffle question order for each candidate
               </label>
-              {problemsFor(s).map((p, i) => <p key={i} role="alert" className="mb-2 text-sm text-red-700">{p.message}</p>)}
+              {problemsFor(s).map((p, i) => <p key={i} role="alert" className="mb-2 text-sm text-danger">{p.message}</p>)}
 
               <ol className="space-y-2">
                 {section.items.map((item, i) => (
-                  <li key={i} className="rounded border border-slate-200 p-3">
+                  <li key={i} className="rounded border border-line p-3">
                     <div className="mb-2 flex items-start justify-between gap-3">
                       <div className="min-w-0 text-sm">
-                        <span className="mr-2 font-semibold text-slate-500">{i + 1}.</span>
+                        <span className="mr-2 font-semibold text-fg-subtle">{i + 1}.</span>
                         <SelectionLabel item={item} />
                       </div>
                       <div className="flex shrink-0 gap-1 text-sm">
-                        <button type="button" className="px-1 text-slate-500 disabled:opacity-30" disabled={i === 0} aria-label={`Move item ${i + 1} up`}
+                        <button type="button" className="px-1 text-fg-subtle disabled:opacity-30" disabled={i === 0} aria-label={`Move item ${i + 1} up`}
                           onClick={() => setSection(s, { items: move(section.items, i, i - 1) })}>↑</button>
-                        <button type="button" className="px-1 text-slate-500 disabled:opacity-30" disabled={i === section.items.length - 1} aria-label={`Move item ${i + 1} down`}
+                        <button type="button" className="px-1 text-fg-subtle disabled:opacity-30" disabled={i === section.items.length - 1} aria-label={`Move item ${i + 1} down`}
                           onClick={() => setSection(s, { items: move(section.items, i, i + 1) })}>↓</button>
-                        <button type="button" className="px-1 text-slate-500 hover:text-red-700" aria-label={`Remove item ${i + 1}`}
+                        <button type="button" className="px-1 text-fg-subtle hover:text-danger" aria-label={`Remove item ${i + 1}`}
                           onClick={() => setSection(s, { items: section.items.filter((_, j) => j !== i) })}>✕</button>
                       </div>
                     </div>
@@ -190,16 +190,16 @@ function Editor({ paper }: { paper: Paper | null }) {
                         </select>
                       </Field>
                       <label className="mb-2 flex items-center gap-2 text-sm">
-                        <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={item.shuffleOptions}
+                        <input type="checkbox" className="h-4 w-4 accent-accent" checked={item.shuffleOptions}
                           onChange={(e) => setItem(s, i, { shuffleOptions: e.target.checked })} />
                         Shuffle options
                       </label>
                     </div>
-                    {problemsFor(s, i).map((p, k) => <p key={k} role="alert" className="mt-2 text-sm text-red-700">{p.message}</p>)}
+                    {problemsFor(s, i).map((p, k) => <p key={k} role="alert" className="mt-2 text-sm text-danger">{p.message}</p>)}
                   </li>
                 ))}
               </ol>
-              {section.items.length === 0 ? <p className="mb-2 text-sm text-slate-500">No questions in this section yet.</p> : null}
+              {section.items.length === 0 ? <p className="mb-2 text-sm text-fg-subtle">No questions in this section yet.</p> : null}
               <div className="mt-3 flex gap-2">
                 <Button variant="secondary" onClick={() => setPicker({ section: s, kind: 'FIXED' })}>Add question</Button>
                 <Button variant="secondary" onClick={() => setPicker({ section: s, kind: 'POOL' })}>Add random pool</Button>
@@ -214,11 +214,11 @@ function Editor({ paper }: { paper: Paper | null }) {
         <aside>
           <Card title="Summary">
             <dl className="space-y-2 text-sm">
-              <div className="flex justify-between"><dt className="text-slate-600">Sections</dt><dd className="font-semibold">{input.sections.length}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-600">Questions per candidate</dt><dd className="font-semibold">{totals.questions}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-600">Total marks</dt><dd className="font-semibold">{totals.marks}</dd></div>
+              <div className="flex justify-between"><dt className="text-fg-muted">Sections</dt><dd className="font-semibold">{input.sections.length}</dd></div>
+              <div className="flex justify-between"><dt className="text-fg-muted">Questions per candidate</dt><dd className="font-semibold">{totals.questions}</dd></div>
+              <div className="flex justify-between"><dt className="text-fg-muted">Total marks</dt><dd className="font-semibold">{totals.marks}</dd></div>
             </dl>
-            <p className="mt-4 text-xs text-slate-500">Pools draw different questions per candidate. A paper freezes when an exam using it is published.</p>
+            <p className="mt-4 text-xs text-fg-subtle">Pools draw different questions per candidate. A paper freezes when an exam using it is published.</p>
           </Card>
         </aside>
       </div>
@@ -253,11 +253,11 @@ function SelectionLabel({ item }: { item: PaperItemInput }) {
       <span>
         <Tag>Fixed</Tag>{' '}
         {question.data ? <>
-          <Link to={`/author/questions/${question.data.id}`} className="text-slate-900 hover:underline">
+          <Link to={`/author/questions/${question.data.id}`} className="text-fg hover:underline">
             {question.data.stem.length > 120 ? `${question.data.stem.slice(0, 120)}…` : question.data.stem}
           </Link>
-          <span className="ml-2 text-xs text-slate-500">{SHORT_TYPE[question.data.type]} · v{question.data.versionNo}</span>
-        </> : <span className="text-slate-500">Loading question…</span>}
+          <span className="ml-2 text-xs text-fg-subtle">{SHORT_TYPE[question.data.type]} · v{question.data.versionNo}</span>
+        </> : <span className="text-fg-subtle">Loading question…</span>}
       </span>
     );
   }
@@ -266,8 +266,8 @@ function SelectionLabel({ item }: { item: PaperItemInput }) {
   return (
     <span>
       <Tag tone="green">Pool</Tag>{' '}
-      <span className="text-slate-900">{pool.count} random from {bank?.name ?? 'a bank'}</span>
-      <span className="ml-2 text-xs text-slate-500">
+      <span className="text-fg">{pool.count} random from {bank?.name ?? 'a bank'}</span>
+      <span className="ml-2 text-xs text-fg-subtle">
         {pool.tagsAll.length ? `tags: ${pool.tagsAll.join(', ')}` : 'any tag'}{pool.difficulty ? ` · ${pool.difficulty.toLowerCase()}` : ''}
       </span>
     </span>
@@ -289,7 +289,7 @@ function QuestionPicker({ onPick, onClose }: { onPick: (q: QuestionSummary) => v
   return (
     <Modal title="Add a question" onClose={onClose} wide>
       <form className="mb-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); setQ(search.trim()); }}>
-        <select className={`${INPUT} w-56`} aria-label="Bank" value={effectiveBank} onChange={(e) => setBankId(e.target.value)}>
+        <select className={`${FILTER} w-56`} aria-label="Bank" value={effectiveBank} onChange={(e) => setBankId(e.target.value)}>
           {(banks.data ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
         <input className={INPUT} placeholder="Search published questions" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search" />
@@ -297,12 +297,12 @@ function QuestionPicker({ onPick, onClose }: { onPick: (q: QuestionSummary) => v
       </form>
       {questions.isPending && effectiveBank ? <Spinner /> : null}
       {questions.data?.items.length === 0 ? <Alert tone="info">No published questions match.</Alert> : null}
-      <ul className="divide-y divide-slate-100">
+      <ul className="divide-y divide-line">
         {(questions.data?.items ?? []).map((question) => (
           <li key={question.id} className="flex items-center justify-between gap-4 py-2">
             <div className="min-w-0">
-              <p className="line-clamp-2 text-sm text-slate-900">{question.stemPreview}</p>
-              <p className="text-xs text-slate-500">{SHORT_TYPE[question.type]} · {question.difficulty.toLowerCase()} · v{question.versionNo}
+              <p className="line-clamp-2 text-sm text-fg">{question.stemPreview}</p>
+              <p className="text-xs text-fg-subtle">{SHORT_TYPE[question.type]} · {question.difficulty.toLowerCase()} · v{question.versionNo}
                 {question.tags.length ? ` · ${question.tags.join(', ')}` : ''}</p>
             </div>
             <Button variant="secondary" onClick={() => onPick(question)}>Add</Button>
@@ -352,7 +352,7 @@ function PoolDialog({ onAdd, onClose }: { onAdd: (selection: Extract<PaperItemIn
             <input type="number" min="1" max="100" className={INPUT} value={count} onChange={(e) => setCount(Number(e.target.value))} />
           </Field>
         </div>
-        <p className="text-xs text-slate-500">Saving checks that the bank has enough matching published questions (PAP-2).</p>
+        <p className="text-xs text-fg-subtle">Saving checks that the bank has enough matching published questions (PAP-2).</p>
       </div>
     </Modal>
   );

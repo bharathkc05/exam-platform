@@ -212,7 +212,7 @@ function Editor({ question, bankId }: { question: Question | null; bankId: strin
         <div className="space-y-6">
           {question ? <StatusCard question={question} /> : null}
           {question ? <PreviewCard question={question} stale={dirty} /> : (
-            <Card title="Candidate preview"><p className="text-sm text-slate-600">Save the draft to see how candidates will see it.</p></Card>
+            <Card title="Candidate preview"><p className="text-sm text-fg-muted">Save the draft to see how candidates will see it.</p></Card>
           )}
           {question ? <VersionsCard question={question} /> : null}
         </div>
@@ -226,11 +226,11 @@ function StatusCard({ question }: { question: Question }) {
   return (
     <Card title="Status">
       <dl className="space-y-2 text-sm">
-        <div className="flex justify-between"><dt className="text-slate-600">Status</dt><dd><Tag tone={tone}>{question.status.toLowerCase()}</Tag></dd></div>
-        <div className="flex justify-between"><dt className="text-slate-600">Version</dt><dd>v{question.versionNo}{question.current ? ' (latest published)' : ''}</dd></div>
-        <div className="flex justify-between"><dt className="text-slate-600">Created</dt><dd>{new Date(question.createdAt).toLocaleString()}</dd></div>
+        <div className="flex justify-between"><dt className="text-fg-muted">Status</dt><dd><Tag tone={tone}>{question.status.toLowerCase()}</Tag></dd></div>
+        <div className="flex justify-between"><dt className="text-fg-muted">Version</dt><dd>v{question.versionNo}{question.current ? ' (latest published)' : ''}</dd></div>
+        <div className="flex justify-between"><dt className="text-fg-muted">Created</dt><dd>{new Date(question.createdAt).toLocaleString()}</dd></div>
         {question.publishedAt ? (
-          <div className="flex justify-between"><dt className="text-slate-600">Published</dt><dd>{new Date(question.publishedAt).toLocaleString()}</dd></div>
+          <div className="flex justify-between"><dt className="text-fg-muted">Published</dt><dd>{new Date(question.publishedAt).toLocaleString()}</dd></div>
         ) : null}
       </dl>
     </Card>
@@ -260,13 +260,13 @@ function PreviewCard({ question, stale }: { question: Question; stale: boolean }
   return (
     <Card title="Candidate preview" actions={
       question.type === 'MCQ_SINGLE' || question.type === 'MCQ_MULTI'
-        ? <button type="button" className="text-sm font-medium text-emerald-700 hover:underline" onClick={() => setSeed((s) => s + 1)}>Reshuffle</button>
+        ? <button type="button" className="text-sm font-medium text-accent-text hover:underline" onClick={() => setSeed((s) => s + 1)}>Reshuffle</button>
         : null
     }>
-      {stale ? <p className="mb-2 text-xs text-amber-700">Unsaved changes are not in the preview yet.</p> : null}
+      {stale ? <p className="mb-2 text-xs text-warning">Unsaved changes are not in the preview yet.</p> : null}
       {preview.isPending ? <Spinner /> : null}
       {item ? (
-        <div className="pointer-events-none -m-5 overflow-hidden rounded-b-md border-t border-slate-100 text-sm">
+        <div className="pointer-events-none -m-5 overflow-hidden rounded-b-md border-t border-line text-sm">
           <QuestionView item={item} number={1} payload={undefined} readOnly={false} onAnswer={() => undefined} />
         </div>
       ) : null}
@@ -284,9 +284,9 @@ function VersionsCard({ question }: { question: Question }) {
       {versions.isPending ? <Spinner /> : null}
       <ol className="space-y-1 text-sm">
         {[...(versions.data ?? [])].reverse().map((v) => (
-          <li key={v.id} className={`flex items-center justify-between rounded px-2 py-1 ${v.id === question.id ? 'bg-emerald-50' : ''}`}>
-            <Link to={`/author/questions/${v.id}`} className="text-emerald-700 hover:underline">v{v.versionNo}</Link>
-            <span className="text-xs text-slate-600">{v.status.toLowerCase()}{v.current ? ' · latest' : ''}</span>
+          <li key={v.id} className={`flex items-center justify-between rounded px-2 py-1 ${v.id === question.id ? 'bg-accent-tint' : ''}`}>
+            <Link to={`/author/questions/${v.id}`} className="text-accent-text hover:underline">v{v.versionNo}</Link>
+            <span className="text-xs text-fg-muted">{v.status.toLowerCase()}{v.current ? ' · latest' : ''}</span>
           </li>
         ))}
       </ol>

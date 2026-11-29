@@ -1,5 +1,4 @@
 @import 'tailwindcss';
-@import './styles/legacy-theme.css';
 
 /*
  * Design system (UI references 1-5). Every color, radius and size used by the screens comes from these tokens:

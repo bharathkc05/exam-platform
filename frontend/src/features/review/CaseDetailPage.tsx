@@ -59,40 +59,40 @@ export function CaseDetailPage() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
         <Card title={`Timeline (${flags.length} flag${flags.length === 1 ? '' : 's'})`}>
-          <ol className="relative space-y-4 border-l border-slate-200 pl-5">
+          <ol className="relative space-y-4 border-l border-line pl-5">
             {flags.map((f) => (
               <li key={f.id} className={f.dismissed ? 'opacity-60' : ''}>
-                <span className={`absolute -left-1.5 mt-1.5 h-3 w-3 rounded-full ${f.severity === 'CRITICAL' || f.severity === 'HIGH' ? 'bg-red-500' : f.severity === 'MEDIUM' ? 'bg-amber-400' : 'bg-slate-300'}`} aria-hidden />
+                <span className={`absolute -left-1.5 mt-1.5 h-3 w-3 rounded-full ${f.severity === 'CRITICAL' || f.severity === 'HIGH' ? 'bg-danger' : f.severity === 'MEDIUM' ? 'bg-warning' : 'bg-control'}`} aria-hidden />
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold text-slate-900">{label(f.code)}</span>
+                  <span className="font-semibold text-fg">{label(f.code)}</span>
                   <Tag>{f.severity.toLowerCase()} · {f.weight} pts</Tag>
                   <Tag>{f.source.toLowerCase()}</Tag>
                   {f.dismissed ? <Tag tone="green">dismissed</Tag> : null}
                 </div>
-                <p className="text-sm text-slate-600">
+                <p className="text-sm text-fg-muted">
                   {formatDateTime(f.receivedAt)}
                   {f.durationMs ? ` · ${Math.round(f.durationMs / 1000)} s` : ''}
                   {f.occurrences > 1 ? ` · ${f.occurrences} times` : ''}
                 </p>
-                {f.dismissed && f.dismissedReason ? <p className="text-xs text-slate-500">Dismissed: {f.dismissedReason}</p> : null}
+                {f.dismissed && f.dismissedReason ? <p className="text-xs text-fg-subtle">Dismissed: {f.dismissedReason}</p> : null}
                 {!f.dismissed && s.status !== 'RESOLVED' ? (
-                  <button type="button" className="text-xs font-medium text-emerald-700 hover:underline" onClick={() => setDismissing(f)}>Dismiss as false positive</button>
+                  <button type="button" className="text-xs font-medium text-accent-text hover:underline" onClick={() => setDismissing(f)}>Dismiss as false positive</button>
                 ) : null}
               </li>
             ))}
-            {flags.length === 0 ? <li className="text-sm text-slate-600">No flags (the case was opened manually or on termination).</li> : null}
+            {flags.length === 0 ? <li className="text-sm text-fg-muted">No flags (the case was opened manually or on termination).</li> : null}
           </ol>
         </Card>
 
         <div className="space-y-6">
           <Card title="Attempt">
             <dl className="space-y-2 text-sm">
-              <div className="flex justify-between"><dt className="text-slate-600">Exam</dt><dd className="text-right">{s.examTitle}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-600">Candidate ID</dt><dd>{s.candidateExternalId ?? '—'}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-600">State</dt><dd>{label(detail.data.attemptState ?? '—')}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-600">Submitted</dt><dd>{formatDateTime(s.submittedAt)}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-600">Risk score</dt><dd className="font-semibold">{s.score}</dd></div>
-              <div className="flex justify-between"><dt className="text-slate-600">Case</dt><dd>{label(s.status)}</dd></div>
+              <div className="flex justify-between"><dt className="text-fg-muted">Exam</dt><dd className="text-right">{s.examTitle}</dd></div>
+              <div className="flex justify-between"><dt className="text-fg-muted">Candidate ID</dt><dd>{s.candidateExternalId ?? '—'}</dd></div>
+              <div className="flex justify-between"><dt className="text-fg-muted">State</dt><dd>{label(detail.data.attemptState ?? '—')}</dd></div>
+              <div className="flex justify-between"><dt className="text-fg-muted">Submitted</dt><dd>{formatDateTime(s.submittedAt)}</dd></div>
+              <div className="flex justify-between"><dt className="text-fg-muted">Risk score</dt><dd className="font-semibold">{s.score}</dd></div>
+              <div className="flex justify-between"><dt className="text-fg-muted">Case</dt><dd>{label(s.status)}</dd></div>
             </dl>
           </Card>
           <EvidenceCard attemptId={s.attemptId} />
@@ -100,11 +100,11 @@ export function CaseDetailPage() {
             <ol className="mb-3 space-y-3 text-sm">
               {notes.map((n) => (
                 <li key={n.id}>
-                  <p className="whitespace-pre-wrap text-slate-900">{n.body}</p>
-                  <p className="text-xs text-slate-500">{label(n.kind)} · {formatDateTime(n.at)}</p>
+                  <p className="whitespace-pre-wrap text-fg">{n.body}</p>
+                  <p className="text-xs text-fg-subtle">{label(n.kind)} · {formatDateTime(n.at)}</p>
                 </li>
               ))}
-              {notes.length === 0 ? <li className="text-slate-500">No notes yet.</li> : null}
+              {notes.length === 0 ? <li className="text-fg-subtle">No notes yet.</li> : null}
             </ol>
             <textarea className={INPUT} rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note" aria-label="Add a note" />
             <Button variant="secondary" className="mt-2" disabled={!note.trim()}
@@ -140,11 +140,11 @@ function EvidenceCard({ attemptId }: { attemptId: string }) {
       <ul className="space-y-2 text-sm">
         {(evidence.data ?? []).map((e) => (
           <li key={e.id} className="flex items-center justify-between gap-2">
-            <span>{e.kind === 'MANUAL_CAPTURE' ? `Proctor capture · ${e.feed}` : label(e.kind)}<span className="block text-xs text-slate-500">{formatDateTime(e.uploadedAt)}</span></span>
-            <button type="button" className="font-medium text-emerald-700 hover:underline" onClick={() => void view(e.id)}>View</button>
+            <span>{e.kind === 'MANUAL_CAPTURE' ? `Proctor capture · ${e.feed}` : label(e.kind)}<span className="block text-xs text-fg-subtle">{formatDateTime(e.uploadedAt)}</span></span>
+            <button type="button" className="font-medium text-accent-text hover:underline" onClick={() => void view(e.id)}>View</button>
           </li>
         ))}
-        {evidence.data?.length === 0 ? <li className="text-slate-500">No evidence.</li> : null}
+        {evidence.data?.length === 0 ? <li className="text-fg-subtle">No evidence.</li> : null}
       </ul>
       {error ? <div className="mt-2"><Alert>{error}</Alert></div> : null}
     </Card>
@@ -168,9 +168,9 @@ function ResolveDialog({ role, onClose, onResolve }: { role?: string; onClose: (
       <fieldset className="mb-4 space-y-2">
         <legend className="sr-only">Outcome</legend>
         {options.map((o) => (
-          <label key={o.id} className={`flex cursor-pointer items-start gap-3 rounded border p-3 text-sm ${outcome === o.id ? 'border-emerald-500 bg-emerald-50' : 'border-slate-300'}`}>
-            <input type="radio" name="outcome" className="mt-0.5 accent-emerald-600" checked={outcome === o.id} onChange={() => setOutcome(o.id)} />
-            <span><span className="block font-semibold">{o.title}</span><span className="text-slate-600">{o.body}</span></span>
+          <label key={o.id} className={`flex cursor-pointer items-start gap-3 rounded border p-3 text-sm ${outcome === o.id ? 'border-accent bg-accent-tint' : 'border-line-strong'}`}>
+            <input type="radio" name="outcome" className="mt-0.5 accent-accent" checked={outcome === o.id} onChange={() => setOutcome(o.id)} />
+            <span><span className="block font-semibold">{o.title}</span><span className="text-fg-muted">{o.body}</span></span>
           </label>
         ))}
       </fieldset>

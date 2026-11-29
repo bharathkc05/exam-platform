@@ -27,13 +27,13 @@ export function BanksPage() {
       {visible.length > 0 ? (
         <Table head={['Bank', 'Description', 'Owner', 'Created']}>
           {visible.map((bank) => (
-            <tr key={bank.id} className="hover:bg-slate-50">
+            <tr key={bank.id} className="hover:bg-fg/5">
               <td className="px-4 py-3 font-semibold">
-                <Link to={`/author/banks/${bank.id}`} className="text-emerald-700 hover:underline">{bank.name}</Link>
+                <Link to={`/author/banks/${bank.id}`} className="text-accent-text hover:underline">{bank.name}</Link>
               </td>
-              <td className="max-w-md truncate px-4 py-3 text-slate-600">{bank.description ?? '—'}</td>
+              <td className="max-w-md truncate px-4 py-3 text-fg-muted">{bank.description ?? '—'}</td>
               <td className="px-4 py-3">{bank.ownerId === me.data?.id ? <Tag tone="green">You</Tag> : <Tag>Shared</Tag>}</td>
-              <td className="px-4 py-3 text-slate-600">{new Date(bank.createdAt).toLocaleDateString()}</td>
+              <td className="px-4 py-3 text-fg-muted">{new Date(bank.createdAt).toLocaleDateString()}</td>
             </tr>
           ))}
         </Table>

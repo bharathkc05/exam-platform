@@ -129,18 +129,18 @@ function Form({ exam }: { exam: ExamView | null }) {
         </Card>
 
         <Card title="Candidates">
-          <p className="mb-3 text-sm text-slate-600">Cohort members are added when you publish; students who join a cohort later are added automatically until entry closes.</p>
+          <p className="mb-3 text-sm text-fg-muted">Cohort members are added when you publish; students who join a cohort later are added automatically until entry closes.</p>
           <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {(cohorts.data ?? []).map((c) => (
               <label key={c.id} className={`flex cursor-pointer items-center gap-2 rounded border px-3 py-2 text-sm
-                ${input.cohortIds.includes(c.id) ? 'border-emerald-500 bg-emerald-50' : 'border-slate-300'}`}>
-                <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={input.cohortIds.includes(c.id)}
+                ${input.cohortIds.includes(c.id) ? 'border-accent bg-accent-tint' : 'border-line-strong'}`}>
+                <input type="checkbox" className="h-4 w-4 accent-accent" checked={input.cohortIds.includes(c.id)}
                   onChange={() => set({ cohortIds: toggle(input.cohortIds, c.id) })} />
-                <span className="font-medium">{c.code}</span><span className="truncate text-slate-600">{c.name}</span>
-                <span className="ml-auto text-xs text-slate-500">{c.memberCount}</span>
+                <span className="font-medium">{c.code}</span><span className="truncate text-fg-muted">{c.name}</span>
+                <span className="ml-auto text-xs text-fg-subtle">{c.memberCount}</span>
               </label>
             ))}
-            {cohorts.data?.length === 0 ? <p className="text-sm text-slate-500">No cohorts exist yet; an admin creates them.</p> : null}
+            {cohorts.data?.length === 0 ? <p className="text-sm text-fg-subtle">No cohorts exist yet; an admin creates them.</p> : null}
           </div>
           <PeoplePicker role="STUDENT" label="Individual students"
             selectedIds={input.candidateIds} known={individuals}
@@ -168,7 +168,7 @@ function Form({ exam }: { exam: ExamView | null }) {
               {exam?.accessCodeSet && !changeCode ? (
                 <div className="flex items-center gap-3 text-sm">
                   <Tag tone="green">Access code set</Tag>
-                  <button type="button" className="font-medium text-emerald-700 hover:underline" onClick={() => setChangeCode(true)}>Change or remove</button>
+                  <button type="button" className="font-medium text-accent-text hover:underline" onClick={() => setChangeCode(true)}>Change or remove</button>
                 </div>
               ) : (
                 <Field label="Access code" hint="Optional, 4-32 characters; empty for none">
@@ -184,16 +184,16 @@ function Form({ exam }: { exam: ExamView | null }) {
             {CAPABILITIES.map((c) => (
               <label key={c.id} className={`flex items-start gap-3 rounded border px-3 py-2 text-sm
                 ${!c.available ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}
-                ${input.capabilities.includes(c.id) ? 'border-emerald-500 bg-emerald-50' : 'border-slate-300'}`}>
-                <input type="checkbox" className="mt-0.5 h-4 w-4 accent-emerald-600" disabled={!c.available}
+                ${input.capabilities.includes(c.id) ? 'border-accent bg-accent-tint' : 'border-line-strong'}`}>
+                <input type="checkbox" className="mt-0.5 h-4 w-4 accent-accent" disabled={!c.available}
                   checked={input.capabilities.includes(c.id)} onChange={() => set({ capabilities: toggleCapability(input.capabilities, c.id) })} />
-                <span><span className="block font-medium">{c.label}</span><span className="text-xs text-slate-500">{c.hint}</span></span>
+                <span><span className="block font-medium">{c.label}</span><span className="text-xs text-fg-subtle">{c.hint}</span></span>
               </label>
             ))}
           </div>
           <div className="mt-4 flex flex-wrap items-end gap-4">
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={input.spotlightEnabled} onChange={(e) => set({ spotlightEnabled: e.target.checked })} />
+              <input type="checkbox" className="h-4 w-4 accent-accent" checked={input.spotlightEnabled} onChange={(e) => set({ spotlightEnabled: e.target.checked })} />
               Cursor spotlight on multiple-choice questions
             </label>
             {input.spotlightEnabled ? (
@@ -231,7 +231,7 @@ function Form({ exam }: { exam: ExamView | null }) {
             </Field>
           </div>
           <label className="mt-4 flex items-center gap-2 text-sm">
-            <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={input.floorTotalAtZero} onChange={(e) => set({ floorTotalAtZero: e.target.checked })} />
+            <input type="checkbox" className="h-4 w-4 accent-accent" checked={input.floorTotalAtZero} onChange={(e) => set({ floorTotalAtZero: e.target.checked })} />
             Never show a total below zero (negative marking)
           </label>
         </Card>
@@ -259,15 +259,15 @@ export function PeoplePicker({ role, label, selectedIds, known, onAdd, onRemove 
   const name = (id: string) => known.find((p) => p.id === id)?.fullName ?? `${id.slice(0, 8)}…`;
   return (
     <div>
-      <span className="mb-1 block text-sm font-medium text-slate-800">{label}</span>
+      <span className="mb-1 block text-sm font-medium text-fg">{label}</span>
       <div className="mb-2 flex flex-wrap gap-2">
         {selectedIds.map((id) => (
-          <span key={id} className="inline-flex items-center gap-1 rounded bg-slate-100 px-2 py-1 text-sm">
+          <span key={id} className="inline-flex items-center gap-1 rounded bg-raised px-2 py-1 text-sm">
             {name(id)}
-            <button type="button" aria-label={`Remove ${name(id)}`} className="text-slate-500 hover:text-red-700" onClick={() => onRemove(id)}>×</button>
+            <button type="button" aria-label={`Remove ${name(id)}`} className="text-fg-subtle hover:text-danger" onClick={() => onRemove(id)}>×</button>
           </span>
         ))}
-        {selectedIds.length === 0 ? <span className="text-sm text-slate-500">None</span> : null}
+        {selectedIds.length === 0 ? <span className="text-sm text-fg-subtle">None</span> : null}
       </div>
       <div className="flex max-w-md gap-2">
         <input className={INPUT} value={q} placeholder="Search by name or ID" aria-label={`Search ${label}`}
@@ -276,14 +276,14 @@ export function PeoplePicker({ role, label, selectedIds, known, onAdd, onRemove 
         <Button variant="secondary" onClick={() => setSubmitted(q.trim())}>Search</Button>
       </div>
       {results.data ? (
-        <ul className="mt-2 max-w-md divide-y divide-slate-100 rounded border border-slate-200 bg-white">
+        <ul className="mt-2 max-w-md divide-y divide-line rounded border border-line bg-surface">
           {results.data.items.filter((p) => !selectedIds.includes(p.id)).map((p) => (
             <li key={p.id} className="flex items-center justify-between px-3 py-2 text-sm">
-              <span>{p.fullName}{p.externalId ? <span className="ml-2 text-xs text-slate-500">{p.externalId}</span> : null}</span>
-              <button type="button" className="font-medium text-emerald-700 hover:underline" onClick={() => onAdd(p)}>Add</button>
+              <span>{p.fullName}{p.externalId ? <span className="ml-2 text-xs text-fg-subtle">{p.externalId}</span> : null}</span>
+              <button type="button" className="font-medium text-accent-text hover:underline" onClick={() => onAdd(p)}>Add</button>
             </li>
           ))}
-          {results.data.items.length === 0 ? <li className="px-3 py-2 text-sm text-slate-500">No matches</li> : null}
+          {results.data.items.length === 0 ? <li className="px-3 py-2 text-sm text-fg-subtle">No matches</li> : null}
         </ul>
       ) : null}
     </div>

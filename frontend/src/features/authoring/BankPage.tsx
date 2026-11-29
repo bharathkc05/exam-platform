@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { Alert, Button, ConfirmDialog, INPUT, LinkButton, Spinner, Table, Tag } from '@/components/ui';
+import { Alert, Button, ConfirmDialog, FILTER, INPUT, LinkButton, Spinner, Table, Tag } from '@/components/ui';
 import { useMe } from '@/features/auth/session';
 import { ApiError } from '@/lib/api/client';
 import { authoringApi, downloadJson, useBank, type QuestionFilter } from './api';
@@ -79,35 +79,35 @@ export function BankPage() {
         <ConfirmDialog title="Import questions" confirmLabel="Import"
           body="Questions are validated one by one; nothing is imported if any of them is invalid."
           onConfirm={() => void importFile(pendingImport, publishImport)} onCancel={() => setPendingImport(null)}>
-          <label className="mt-4 flex items-center gap-2 text-sm text-slate-800">
-            <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={publishImport}
+          <label className="mt-4 flex items-center gap-2 text-sm text-fg">
+            <input type="checkbox" className="h-4 w-4 accent-accent" checked={publishImport}
               onChange={(e) => setPublishImport(e.target.checked)} />
             Publish them right away (otherwise they arrive as drafts)
           </label>
         </ConfirmDialog>
       ) : null}
-      {bank.data?.description ? <p className="-mt-3 mb-4 text-sm text-slate-600">{bank.data.description}</p> : null}
+      {bank.data?.description ? <p className="-mt-3 mb-4 text-sm text-fg-muted">{bank.data.description}</p> : null}
       {!owner && bank.data ? <div className="mb-4"><Alert tone="info">This bank belongs to another examiner. You can use its questions in your papers, but not change them.</Alert></div> : null}
       {message ? <div className="mb-4"><Alert tone={message.tone}>{message.text}</Alert></div> : null}
 
       <form className="mb-4 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); setFilter({ ...filter, q: search.trim() || undefined }); }}>
         <input className={`${INPUT} max-w-xs`} placeholder="Search question text" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search question text" />
-        <select className={`${INPUT} w-44`} aria-label="Status" value={filter.status ?? ''}
+        <select className={`${FILTER} w-44`} aria-label="Status" value={filter.status ?? ''}
           onChange={(e) => setFilter({ ...filter, status: (e.target.value || undefined) as QuestionStatus | undefined })}>
           <option value="">Any status</option>
           <option value="DRAFT">Draft</option>
           <option value="PUBLISHED">Published</option>
           <option value="ARCHIVED">Archived</option>
         </select>
-        <select className={`${INPUT} w-48`} aria-label="Type" value={filter.type ?? ''}
+        <select className={`${FILTER} w-48`} aria-label="Type" value={filter.type ?? ''}
           onChange={(e) => setFilter({ ...filter, type: (e.target.value || undefined) as QuestionType | undefined })}>
           <option value="">Any type</option>
           {(Object.keys(SHORT_TYPE) as QuestionType[]).map((t) => <option key={t} value={t}>{SHORT_TYPE[t]}</option>)}
         </select>
-        <input className={`${INPUT} w-36`} placeholder="Tag" aria-label="Tag" value={filter.tag ?? ''}
+        <input className={`${FILTER} w-36`} placeholder="Tag" aria-label="Tag" value={filter.tag ?? ''}
           onChange={(e) => setFilter({ ...filter, tag: e.target.value.trim().toLowerCase() || undefined })} />
-        <label className="flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={filter.currentOnly ?? false}
+        <label className="flex items-center gap-2 text-sm text-fg-muted">
+          <input type="checkbox" className="h-4 w-4 accent-accent" checked={filter.currentOnly ?? false}
             onChange={(e) => setFilter({ ...filter, currentOnly: e.target.checked })} />
           Latest versions only
         </label>
@@ -120,16 +120,16 @@ export function BankPage() {
       {rows.length > 0 ? (
         <Table head={['Question', 'Type', 'Difficulty', 'Tags', 'Version', 'Status']}>
           {rows.map((q) => (
-            <tr key={q.id} className="hover:bg-slate-50">
+            <tr key={q.id} className="hover:bg-fg/5">
               <td className="max-w-lg px-4 py-3">
-                <Link to={`/author/questions/${q.id}`} className="line-clamp-2 text-slate-900 hover:text-emerald-700 hover:underline">
-                  {q.stemPreview || <span className="text-slate-400">(no text)</span>}
+                <Link to={`/author/questions/${q.id}`} className="line-clamp-2 text-fg hover:text-accent-text hover:underline">
+                  {q.stemPreview || <span className="text-fg-subtle">(no text)</span>}
                 </Link>
               </td>
-              <td className="px-4 py-3 text-slate-700">{SHORT_TYPE[q.type]}</td>
-              <td className="px-4 py-3 text-slate-700">{q.difficulty.toLowerCase()}</td>
+              <td className="px-4 py-3 text-fg-muted">{SHORT_TYPE[q.type]}</td>
+              <td className="px-4 py-3 text-fg-muted">{q.difficulty.toLowerCase()}</td>
               <td className="px-4 py-3"><div className="flex flex-wrap gap-1">{q.tags.map((t) => <Tag key={t}>{t}</Tag>)}</div></td>
-              <td className="px-4 py-3 text-slate-700">v{q.versionNo}{q.current ? '' : ' (old)'}</td>
+              <td className="px-4 py-3 text-fg-muted">v{q.versionNo}{q.current ? '' : ' (old)'}</td>
               <td className="px-4 py-3"><Tag tone={STATUS_TONE[q.status]}>{q.status.toLowerCase()}</Tag></td>
             </tr>
           ))}

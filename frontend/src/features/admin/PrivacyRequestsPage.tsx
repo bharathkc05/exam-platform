@@ -12,7 +12,7 @@ export function PrivacyRequestsPage() {
   return (
     <WorkspaceShell>
       <PageHeading title="Privacy requests" />
-      <p className="mb-4 text-sm text-slate-600">
+      <p className="mb-4 text-sm text-fg-muted">
         Exports and erasures run automatically. Erasure waits while a candidate has an unreleased result or an open review
         case, and is retried every hour.
       </p>
@@ -29,11 +29,11 @@ export function PrivacyRequestsPage() {
                 <td className="px-4 py-3">{r.kind === 'EXPORT' ? 'Export' : 'Erasure'}</td>
                 <td className="px-4 py-3">
                   <Tag tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</Tag>
-                  {r.deferralReason && r.status === 'DEFERRED' ? <p className="mt-1 max-w-xs text-xs text-slate-600">{r.deferralReason}</p> : null}
+                  {r.deferralReason && r.status === 'DEFERRED' ? <p className="mt-1 max-w-xs text-xs text-fg-muted">{r.deferralReason}</p> : null}
                 </td>
-                <td className="px-4 py-3 text-slate-600">{formatDateTime(r.requestedAt)}</td>
+                <td className="px-4 py-3 text-fg-muted">{formatDateTime(r.requestedAt)}</td>
                 <td className="px-4 py-3">
-                  {r.status === 'COMPLETED' ? <span className="text-slate-600">done {formatDateTime(r.completedAt)}</span>
+                  {r.status === 'COMPLETED' ? <span className="text-fg-muted">done {formatDateTime(r.completedAt)}</span>
                     : r.overdue ? <Tag tone="red">overdue by {-days} d</Tag>
                       : <Tag tone={days <= 7 ? 'amber' : 'neutral'}>{days} d left</Tag>}
                 </td>

@@ -17,13 +17,13 @@ export function LiveExamsPage() {
       {exams.data && exams.data.length > 0 ? (
         <Table head={['Exam', 'Status', 'Opens', 'Closes']}>
           {exams.data.map((e) => (
-            <tr key={e.examId} className="hover:bg-slate-50">
+            <tr key={e.examId} className="hover:bg-fg/5">
               <td className="px-4 py-3 font-semibold">
-                <Link to={`/live/exams/${e.examId}`} className="text-emerald-700 hover:underline">{e.title}</Link>
+                <Link to={`/live/exams/${e.examId}`} className="text-accent-text hover:underline">{e.title}</Link>
               </td>
               <td className="px-4 py-3"><Tag tone={e.status === 'OPEN' ? 'green' : 'neutral'}>{e.status === 'OPEN' ? 'in progress' : 'scheduled'}</Tag></td>
-              <td className="px-4 py-3 text-slate-600">{formatDateTime(e.entryOpensAt)}</td>
-              <td className="px-4 py-3 text-slate-600">{formatDateTime(e.effectiveCloseAt)}</td>
+              <td className="px-4 py-3 text-fg-muted">{formatDateTime(e.entryOpensAt)}</td>
+              <td className="px-4 py-3 text-fg-muted">{formatDateTime(e.effectiveCloseAt)}</td>
             </tr>
           ))}
         </Table>

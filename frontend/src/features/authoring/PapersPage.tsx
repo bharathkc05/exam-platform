@@ -15,14 +15,14 @@ export function PapersPage() {
       {papers.data && papers.data.length > 0 ? (
         <Table head={['Paper', 'Questions', 'Total marks', 'Status', 'Created']}>
           {papers.data.map((paper) => (
-            <tr key={paper.id} className="hover:bg-slate-50">
+            <tr key={paper.id} className="hover:bg-fg/5">
               <td className="px-4 py-3 font-semibold">
-                <Link to={`/author/papers/${paper.id}`} className="text-emerald-700 hover:underline">{paper.title}</Link>
+                <Link to={`/author/papers/${paper.id}`} className="text-accent-text hover:underline">{paper.title}</Link>
               </td>
               <td className="px-4 py-3">{paper.itemCount}</td>
               <td className="px-4 py-3">{paper.totalMarks}</td>
               <td className="px-4 py-3">{paper.status === 'FROZEN' ? <Tag tone="neutral">frozen</Tag> : <Tag tone="amber">draft</Tag>}</td>
-              <td className="px-4 py-3 text-slate-600">{new Date(paper.createdAt).toLocaleDateString()}</td>
+              <td className="px-4 py-3 text-fg-muted">{new Date(paper.createdAt).toLocaleDateString()}</td>
             </tr>
           ))}
         </Table>

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
-import { Alert, Card, LinkButton, Page, Spinner, Tag } from '@/components/ui';
+import { Page, PageHeading } from '@/components/AppShell';
+import { Alert, Card, LinkButton, Spinner, Tag } from '@/components/ui';
 import { api, ApiError } from '@/lib/api/client';
 import type { AnswerPayload } from '@/lib/api/types';
 
@@ -93,11 +94,8 @@ export function ResultPage() {
   const r = result.data;
   return (
     <Page>
-      <h1 className="mb-1 text-2xl font-bold text-slate-900">{r.examTitle}</h1>
-      <p className="mb-6 text-sm text-slate-600">
-        {r.submittedAt ? `Submitted ${new Date(r.submittedAt).toLocaleString()}` : ''}
-        {r.receiptId ? ` · Receipt ${r.receiptId}` : ''}
-      </p>
+      <PageHeading title={r.examTitle} crumb="Result"
+        description={<>{r.submittedAt ? `Submitted ${new Date(r.submittedAt).toLocaleString()}` : ''}{r.receiptId ? ` · Receipt ${r.receiptId}` : ''}</>} />
 
       {r.status === 'UNDER_REVIEW' ? <Alert tone="warning">Your result is under review and will appear once the review is complete.</Alert> : null}
       {r.status === 'INVALIDATED' ? <Alert>This attempt was invalidated after review. Contact the exam owner for details.</Alert> : null}
@@ -106,13 +104,13 @@ export function ResultPage() {
         <div className="space-y-6">
           <Card>
             <div className="flex items-center gap-6">
-              <div className="flex h-24 w-24 items-center justify-center rounded-full border-8 border-emerald-500 text-xl font-bold text-slate-900"
+              <div className="flex h-24 w-24 items-center justify-center rounded-full border-8 border-accent text-xl font-bold text-fg"
                 aria-label={`Score ${pct(r.total, r.max)} percent`}>
                 {pct(r.total, r.max)}%
               </div>
               <div>
-                <p className="text-sm text-slate-600">Your score</p>
-                <p className="text-3xl font-bold text-slate-900">{r.total} <span className="text-lg font-medium text-slate-500">/ {r.max}</span></p>
+                <p className="text-sm text-fg-muted">Your score</p>
+                <p className="text-3xl font-bold text-fg">{r.total} <span className="text-lg font-medium text-fg-subtle">/ {r.max}</span></p>
               </div>
             </div>
           </Card>
@@ -123,8 +121,8 @@ export function ResultPage() {
                 {r.sections.map((s) => (
                   <li key={s.ordinal}>
                     <div className="mb-1 flex justify-between text-sm"><span>{s.title}</span><span className="font-semibold">{s.awarded} / {s.max}</span></div>
-                    <div className="h-2 rounded bg-slate-100" aria-hidden>
-                      <div className="h-2 rounded bg-emerald-500" style={{ width: `${Math.max(0, pct(s.awarded, s.max))}%` }} />
+                    <div className="h-2 rounded bg-raised" aria-hidden>
+                      <div className="h-2 rounded bg-accent" style={{ width: `${Math.max(0, pct(s.awarded, s.max))}%` }} />
                     </div>
                   </li>
                 ))}
@@ -134,20 +132,20 @@ export function ResultPage() {
 
           {r.items.length > 0 ? (
             <Card title="Question review">
-              <ol className="divide-y divide-slate-200">
+              <ol className="divide-y divide-line">
                 {r.items.map((item, i) => (
                   <li key={item.itemKey} className="py-4">
                     <div className="mb-1 flex items-start justify-between gap-4">
-                      <p className="whitespace-pre-wrap text-sm text-slate-900"><span className="font-semibold">Q{i + 1}.</span> {item.stem}</p>
+                      <p className="whitespace-pre-wrap text-sm text-fg"><span className="font-semibold">Q{i + 1}.</span> {item.stem}</p>
                       <Tag tone={item.awarded === null ? 'neutral' : item.awarded >= item.max ? 'green' : item.awarded > 0 ? 'amber' : 'red'}>
                         {item.awarded ?? 0} / {item.max}
                       </Tag>
                     </div>
-                    <p className="text-sm text-slate-700"><span className="text-slate-500">Your answer:</span> {answerText(item)}</p>
+                    <p className="text-sm text-fg-muted"><span className="text-fg-subtle">Your answer:</span> {answerText(item)}</p>
                     {correctText(item) ? (
-                      <p className="text-sm text-emerald-800"><span className="text-slate-500">Correct answer:</span> {correctText(item)}</p>
+                      <p className="text-sm text-accent-text"><span className="text-fg-subtle">Correct answer:</span> {correctText(item)}</p>
                     ) : null}
-                    {item.explanation ? <p className="text-xs text-slate-500">{item.explanation}</p> : null}
+                    {item.explanation ? <p className="text-xs text-fg-subtle">{item.explanation}</p> : null}
                   </li>
                 ))}
               </ol>

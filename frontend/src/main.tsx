@@ -3,7 +3,8 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router';
 import type { Role } from '@/lib/api/types';
-import { Page, Spinner } from '@/components/ui';
+import { Page } from '@/components/AppShell';
+import { Spinner } from '@/components/ui';
 import { AuditPage } from '@/features/admin/AuditPage';
 import { CohortDetailPage, CohortsPage } from '@/features/admin/CohortsPage';
 import { PrivacyRequestsPage } from '@/features/admin/PrivacyRequestsPage';
@@ -44,7 +45,7 @@ function RequireSignIn() {
   const location = useLocation();
   if (me.isPending) {
     return (
-      <Page>
+      <Page bare>
         <Spinner />
       </Page>
     );

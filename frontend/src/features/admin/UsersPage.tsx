@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { PageHeading, WorkspaceShell } from '@/components/WorkspaceShell';
-import { Alert, Button, Field, INPUT, Modal, Spinner, Table, Tag } from '@/components/ui';
+import { Alert, Button, Field, FILTER, INPUT, Modal, Spinner, Table, Tag } from '@/components/ui';
 import { useMe } from '@/features/auth/session';
 import { ApiError } from '@/lib/api/client';
 import type { Role } from '@/lib/api/types';
@@ -34,11 +34,11 @@ export function UsersPage() {
       </>} />
       <form className="mb-4 flex flex-wrap gap-3" onSubmit={(e) => { e.preventDefault(); setFilter({ ...filter, q: search.trim() || undefined }); }}>
         <input className={`${INPUT} max-w-xs`} placeholder="Name, email or ID" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search users" />
-        <select className={`${INPUT} w-40`} aria-label="Role" value={filter.role ?? ''} onChange={(e) => setFilter({ ...filter, role: (e.target.value || undefined) as Role | undefined })}>
+        <select className={`${FILTER} w-40`} aria-label="Role" value={filter.role ?? ''} onChange={(e) => setFilter({ ...filter, role: (e.target.value || undefined) as Role | undefined })}>
           <option value="">Any role</option>
           {ROLES.map((r) => <option key={r} value={r}>{r.toLowerCase()}</option>)}
         </select>
-        <select className={`${INPUT} w-40`} aria-label="Status" value={filter.status ?? ''} onChange={(e) => setFilter({ ...filter, status: (e.target.value || undefined) as UserStatus | undefined })}>
+        <select className={`${FILTER} w-40`} aria-label="Status" value={filter.status ?? ''} onChange={(e) => setFilter({ ...filter, status: (e.target.value || undefined) as UserStatus | undefined })}>
           <option value="">Any status</option>
           {(['ACTIVE', 'INVITED', 'DEACTIVATED'] as UserStatus[]).map((s) => <option key={s} value={s}>{s.toLowerCase()}</option>)}
         </select>
@@ -49,14 +49,14 @@ export function UsersPage() {
       {rows.length > 0 ? (
         <Table head={['Name', 'Email', 'ID', 'Role', 'Status', 'Created', '']}>
           {rows.map((u) => (
-            <tr key={u.id} className="hover:bg-slate-50">
+            <tr key={u.id} className="hover:bg-fg/5">
               <td className="px-4 py-3 font-medium">{u.fullName}</td>
-              <td className="px-4 py-3 text-slate-600">{u.email}</td>
-              <td className="px-4 py-3 text-slate-600">{u.externalId ?? '—'}</td>
+              <td className="px-4 py-3 text-fg-muted">{u.email}</td>
+              <td className="px-4 py-3 text-fg-muted">{u.externalId ?? '—'}</td>
               <td className="px-4 py-3">{u.role.toLowerCase()}</td>
               <td className="px-4 py-3"><Tag tone={STATUS_TONE[u.status]}>{u.status.toLowerCase()}</Tag></td>
-              <td className="px-4 py-3 text-slate-600">{formatDateTime(u.createdAt)}</td>
-              <td className="px-4 py-3 text-right"><button type="button" className="text-sm font-medium text-emerald-700 hover:underline" onClick={() => setDialog(u)}>Manage</button></td>
+              <td className="px-4 py-3 text-fg-muted">{formatDateTime(u.createdAt)}</td>
+              <td className="px-4 py-3 text-right"><button type="button" className="text-sm font-medium text-accent-text hover:underline" onClick={() => setDialog(u)}>Manage</button></td>
             </tr>
           ))}
         </Table>
@@ -72,8 +72,8 @@ export function UsersPage() {
 function LinkBox({ link, label }: { link: Link; label: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="rounded border border-emerald-200 bg-emerald-50 p-3 text-sm">
-      <p className="mb-2 font-medium text-emerald-900">{label} (valid until {formatDateTime(link.expiresAt)}). Give it to the user privately.</p>
+    <div className="rounded border border-accent/40 bg-accent-tint p-3 text-sm">
+      <p className="mb-2 font-medium text-accent-text">{label} (valid until {formatDateTime(link.expiresAt)}). Give it to the user privately.</p>
       <div className="flex gap-2">
         <input className={INPUT} readOnly value={link.url} aria-label={label} onFocus={(e) => e.target.select()} />
         <Button variant="secondary" onClick={() => void navigator.clipboard.writeText(link.url).then(() => setCopied(true))}>{copied ? 'Copied' : 'Copy'}</Button>
@@ -152,7 +152,7 @@ function ManageUserDialog({ user, onClose }: { user: AdminUser; onClose: () => v
   return (
     <Modal title={user.fullName} onClose={onClose} wide actions={<Button variant="secondary" onClick={onClose}>Close</Button>}>
       <div className="space-y-5">
-        <p className="text-sm text-slate-600">{user.email} · {user.status.toLowerCase()}</p>
+        <p className="text-sm text-fg-muted">{user.email} · {user.status.toLowerCase()}</p>
         {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
         <div className="flex flex-wrap items-end gap-3">
           <Field label="Role" className="w-44">
@@ -169,7 +169,7 @@ function ManageUserDialog({ user, onClose }: { user: AdminUser; onClose: () => v
               <input type="number" min="0" max="100" className={INPUT} value={extra} onChange={(e) => setExtra(Number(e.target.value))} />
             </Field>
             <label className="mb-2 flex items-center gap-2 text-sm">
-              <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={a11y} onChange={(e) => setA11y(e.target.checked)} />
+              <input type="checkbox" className="h-4 w-4 accent-accent" checked={a11y} onChange={(e) => setA11y(e.target.checked)} />
               Accessibility mode by default
             </label>
             <Button variant="secondary" onClick={() => void call(() => adminApi.updateUser(user.id, { defaultExtraTimePct: extra, defaultAccessibilityMode: a11y }), 'Defaults saved; they apply to exams published from now on.')}>
@@ -177,7 +177,7 @@ function ManageUserDialog({ user, onClose }: { user: AdminUser; onClose: () => v
             </Button>
           </div>
         ) : null}
-        <div className="flex flex-wrap gap-2 border-t border-slate-200 pt-4">
+        <div className="flex flex-wrap gap-2 border-t border-line pt-4">
           {user.status === 'INVITED' ? (
             <Button variant="secondary" onClick={() => void adminApi.actionLink(user.id, 'INVITE').then((l) => setLink({ link: l, label: 'New invite link' }))}>New invite link</Button>
           ) : null}
@@ -236,7 +236,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
         {!report ? <Button disabled={!file || busy} onClick={() => void run('validate')}>Check file</Button> : null}
       </>}>
       <div className="space-y-4">
-        <p className="text-sm text-slate-600">Columns: <code>name, email, role, externalId, cohort codes</code>. Nothing is imported until you confirm.</p>
+        <p className="text-sm text-fg-muted">Columns: <code>name, email, role, externalId, cohort codes</code>. Nothing is imported until you confirm.</p>
         {!report?.committed ? (
           <input type="file" accept=".csv,text/csv" aria-label="CSV file" className="text-sm"
             onChange={(e) => { setFile(e.target.files?.[0] ?? null); setReport(null); }} />

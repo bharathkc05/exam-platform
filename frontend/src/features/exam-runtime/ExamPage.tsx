@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useLocation, useParams } from 'react-router';
-import { Alert, Button, Card, CheckboxPanel, Field, INPUT, LinkButton, Page, Spinner, Tag } from '@/components/ui';
+import { Page } from '@/components/AppShell';
+import { Alert, Button, Card, CheckboxPanel, Field, INPUT, LinkButton, Spinner, Tag } from '@/components/ui';
 import { BlockingOverlay } from './lockdown/BlockingOverlay';
 import { useLockdown, type Lockdown } from './lockdown/useLockdown';
 import { QuestionView } from './QuestionView';
@@ -32,7 +33,7 @@ export function ExamPage() {
 
   return (
     <div className={accessibility ? 'accessibility-mode' : ''}>
-      {phase === 'loading' || (phase === 'start' && autoStart && !message) ? <Page><Spinner /></Page> : null}
+      {phase === 'loading' || (phase === 'start' && autoStart && !message) ? <Page bare><Spinner /></Page> : null}
       {phase === 'start' && (!autoStart || message) ? <StartScreen onStart={runtime.start} message={message} /> : null}
       {phase === 'running' || phase === 'paused' ? <TestScreen attemptId={attemptId} runtime={runtime} /> : null}
       {phase === 'ended' ? <EndedScreen /> : null}

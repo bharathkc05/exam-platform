@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Alert, AppHeader, LinkButton, Page, Spinner, Tag } from '@/components/ui';
-import { UserMenu } from '@/components/UserMenu';
+import { Page, Section } from '@/components/AppShell';
+import { Alert, LinkButton, Spinner, Tag } from '@/components/ui';
+import { ClockIcon, LockIcon } from '@/components/ui/icons';
 import { api } from '@/lib/api/client';
 import { isEnded, type Capability, type MyExam } from '@/lib/api/types';
+import { formatWindowTime } from '@/lib/time/format';
 import { formatRemaining } from '@/lib/time/serverClock';
 
 const CHECK_LEAD_MS = 60 * 60_000;
@@ -26,80 +28,122 @@ function useNow(intervalMs = 1_000): number {
   return now;
 }
 
-/** PRD §6.1 step 1: upcoming tests with countdowns and requirements. */
+/** PRD §6.1 step 1, in the layout of reference Dashboard.png: upcoming tests as cards, completed ones below. */
 export function MyExamsPage() {
   const exams = useQuery({ queryKey: ['me', 'exams'], queryFn: () => api<MyExam[]>('/api/me/exams') });
   const now = useNow();
-  const active = exams.data?.filter((e) => !isEnded(e.attemptStatus) && e.examStatus !== 'CANCELLED') ?? [];
-  const past = exams.data?.filter((e) => isEnded(e.attemptStatus) || e.examStatus === 'CANCELLED') ?? [];
+  const isPast = (e: MyExam) => isEnded(e.attemptStatus) || e.examStatus === 'CANCELLED' || missed(e, now);
+  const active = exams.data?.filter((e) => !isPast(e)) ?? [];
+  const past = exams.data?.filter(isPast) ?? [];
 
   return (
-    <Page header={
-      <AppHeader>
-        <UserMenu />
-      </AppHeader>
-    }>
-      <h1 className="mb-1 text-2xl font-bold text-slate-900">My tests</h1>
-      <p className="mb-6 text-sm text-slate-600">Use Chrome or Edge on a laptop or desktop. Run the system check up to an hour before each test.</p>
-      {exams.isPending ? <Spinner /> : null}
-      {exams.isError ? <Alert>Could not load your tests.</Alert> : null}
-      {exams.data?.length === 0 ? <Alert tone="info">You have no tests.</Alert> : null}
-      {active.length > 0 ? (
-        <ul className="divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200 bg-white">
-          {active.map((exam) => <ExamRow key={exam.attemptId} exam={exam} now={now} />)}
-        </ul>
-      ) : null}
-      {past.length > 0 ? (
-        <>
-          <h2 className="mb-3 mt-8 text-sm font-semibold uppercase tracking-wide text-slate-500">Completed</h2>
-          <ul className="divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200 bg-white">
-            {past.map((exam) => <ExamRow key={exam.attemptId} exam={exam} now={now} />)}
+    <Page>
+      <Section
+        title={<span className="flex flex-wrap items-center gap-3">Your tests
+          {exams.data ? (
+            <span className="rounded-field bg-accent-tint px-2.5 py-0.5 text-caption font-medium text-accent-text">
+              {active.length} upcoming
+            </span>
+          ) : null}
+        </span>}
+        description="Use Chrome or Edge on a laptop or desktop. You can run the system check up to an hour before each test.">
+        {exams.isPending ? <Spinner /> : null}
+        {exams.isError ? <Alert>Could not load your tests.</Alert> : null}
+        {exams.data && active.length === 0 ? (
+          <div className="rounded-box bg-surface px-7 py-8">
+            <p className="text-body font-semibold">No upcoming tests</p>
+            <p className="mt-1 text-note text-fg-muted">Tests appear here once an examiner adds you to one. New tests show up automatically.</p>
+          </div>
+        ) : null}
+        {active.length > 0 ? (
+          <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+            {active.map((exam) => <UpcomingCard key={exam.attemptId} exam={exam} now={now} />)}
           </ul>
-        </>
+        ) : null}
+      </Section>
+      {past.length > 0 ? (
+        <Section title="Past tests" description="Results appear here once the examiner releases them.">
+          <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+            {past.map((exam) => <CompletedCard key={exam.attemptId} exam={exam} missedIt={missed(exam, now)} />)}
+          </ul>
+        </Section>
       ) : null}
     </Page>
   );
 }
 
-function ExamRow({ exam, now }: { exam: MyExam; now: number }) {
+/** The entry window closed and the test was never started. */
+function missed(exam: MyExam, now: number): boolean {
+  const running = exam.attemptStatus === 'IN_PROGRESS' || exam.attemptStatus === 'PAUSED_BY_PROCTOR';
+  return !isEnded(exam.attemptStatus) && !running && now > Date.parse(exam.entryClosesAt);
+}
+
+function DurationPill({ minutes, extra }: { minutes: number; extra: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-raised px-3 py-1 text-caption text-fg-muted">
+      <ClockIcon size={14} />{minutes} mins{extra ? ' (with extra time)' : ''}
+    </span>
+  );
+}
+
+/** Reference: green-tinted practice card, title, text, duration pill, and the action (or a lock) at the bottom. */
+function UpcomingCard({ exam, now }: { exam: MyExam; now: number }) {
   const opens = Date.parse(exam.entryOpensAt);
   const closes = Date.parse(exam.entryClosesAt);
-  const cancelled = exam.examStatus === 'CANCELLED';
-  const ended = isEnded(exam.attemptStatus);
-  const checkOpen = !cancelled && now >= opens - CHECK_LEAD_MS && now <= closes;
-  const entryOpen = !cancelled && now >= opens && now <= closes;
+  const checkOpen = now >= opens - CHECK_LEAD_MS && now <= closes;
+  const entryOpen = now >= opens && now <= closes;
   const running = exam.attemptStatus === 'IN_PROGRESS' || exam.attemptStatus === 'PAUSED_BY_PROCTOR';
+  const ready = exam.attemptStatus === 'READY';
 
   return (
-    <li className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
-      <div className="min-w-0">
-        <h3 className="truncate text-base font-semibold text-slate-900">{exam.title}</h3>
-        <p className="mt-0.5 text-sm text-slate-600">
-          {new Date(opens).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · {exam.effectiveDurationMinutes} min
-          {exam.effectiveDurationMinutes !== exam.durationMinutes ? ' (includes your extra time)' : ''}
-        </p>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {exam.requirements.map((r) => <Tag key={r}>{REQUIREMENT_LABELS[r]}</Tag>)}
-          {exam.accessCodeRequired ? <Tag>Access code</Tag> : null}
-          {exam.attemptStatus === 'READY' && !ended ? <Tag tone="green">System check passed</Tag> : null}
-        </div>
+    <li className="flex min-h-[270px] flex-col rounded-box border border-accent/15 bg-[linear-gradient(145deg,var(--ep-accent-tint)_0%,var(--ep-surface)_62%)] p-6 sm:p-7">
+      <h3 className="text-section font-semibold">{exam.title}</h3>
+      <p className="mt-2.5 text-note text-fg-muted">
+        Opens {formatWindowTime(exam.entryOpensAt)}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        <DurationPill minutes={exam.effectiveDurationMinutes} extra={exam.effectiveDurationMinutes !== exam.durationMinutes} />
+        {exam.requirements.map((r) => <Tag key={r}>{REQUIREMENT_LABELS[r]}</Tag>)}
+        {exam.accessCodeRequired ? <Tag>Access code</Tag> : null}
+        {ready ? <Tag tone="green">Check passed</Tag> : null}
       </div>
-      <div className="flex items-center gap-3">
-        {cancelled ? <Tag tone="red">Cancelled</Tag>
-          : ended && (exam.examStatus === 'RESULTS_RELEASED' || exam.examStatus === 'ARCHIVED')
-            ? <LinkButton to={`/results/${exam.attemptId}`} variant="secondary">View result</LinkButton>
-          : ended ? <Tag tone="green">Submitted</Tag>
-          : now < opens ? (
-            <span className="font-mono text-sm text-slate-700" aria-label="Time until the test opens">Opens in {formatRemaining(opens - now)}</span>
-          ) : null}
+      <div className="mt-auto flex flex-wrap items-center gap-3 pt-6">
         {running ? <LinkButton to={`/attempts/${exam.attemptId}`}>Resume test</LinkButton> : null}
-        {!running && checkOpen && !ended ? (
-          <LinkButton to={exam.attemptStatus === 'READY' ? `/attempts/${exam.attemptId}/check` : `/attempts/${exam.attemptId}/instructions`}
-            variant={exam.attemptStatus === 'READY' ? 'secondary' : 'primary'}>
-            {exam.attemptStatus === 'READY' ? 'Re-run check' : 'Get ready'}
+        {!running && ready && entryOpen ? <LinkButton to={`/attempts/${exam.attemptId}`}>Start test</LinkButton> : null}
+        {!running && checkOpen ? (
+          <LinkButton to={ready ? `/attempts/${exam.attemptId}/check` : `/attempts/${exam.attemptId}/instructions`}
+            variant={ready ? 'secondary' : 'primary'}>
+            {ready ? 'Re-run check' : 'Get ready'}
           </LinkButton>
         ) : null}
-        {exam.attemptStatus === 'READY' && entryOpen ? <LinkButton to={`/attempts/${exam.attemptId}`}>Start test</LinkButton> : null}
+        {!running && !checkOpen ? (
+          <>
+            <span className="flex h-[42px] w-[42px] items-center justify-center rounded-field border border-control text-fg"
+              title="Opens an hour before the test">
+              <LockIcon size={18} /><span className="sr-only">Locked</span>
+            </span>
+            {now < opens ? (
+              <span className="font-mono text-caption text-fg-muted" aria-label="Time until the test opens">Opens in {formatRemaining(opens - now)}</span>
+            ) : null}
+          </>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+function CompletedCard({ exam, missedIt }: { exam: MyExam; missedIt: boolean }) {
+  const cancelled = exam.examStatus === 'CANCELLED';
+  const released = exam.examStatus === 'RESULTS_RELEASED' || exam.examStatus === 'ARCHIVED';
+  return (
+    <li className="flex min-h-[170px] flex-col rounded-box bg-surface p-6 sm:p-7">
+      <h3 className="text-body font-semibold">{exam.title}</h3>
+      <p className="mt-1.5 text-caption text-fg-muted">{formatWindowTime(exam.entryOpensAt)}</p>
+      <div className="mt-auto flex items-center justify-between gap-3 pt-5">
+        {cancelled ? <Tag tone="red">Cancelled</Tag> : missedIt ? <Tag tone="amber">Missed</Tag> : <Tag tone="green">Submitted</Tag>}
+        {!cancelled && !missedIt && released ? <LinkButton to={`/results/${exam.attemptId}`}>View result</LinkButton> : null}
+        {!cancelled && !missedIt && !released ? <span className="text-caption text-fg-subtle">Result not released yet</span> : null}
+        {missedIt ? <span className="text-caption text-fg-subtle">The entry window closed</span> : null}
       </div>
     </li>
   );

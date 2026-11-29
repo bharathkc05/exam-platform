@@ -108,28 +108,28 @@ function Overview({ exam }: { exam: ExamView }) {
         {error ? <Alert>{error}</Alert> : null}
         <Card title="Schedule">
           <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
-            <div><dt className="text-slate-500">Entry opens</dt><dd className="font-medium">{formatDateTime(exam.entryOpensAt)}</dd></div>
-            <div><dt className="text-slate-500">Entry closes</dt><dd className="font-medium">{formatDateTime(exam.entryClosesAt)}</dd></div>
-            <div><dt className="text-slate-500">Hard close</dt><dd className="font-medium">{formatDateTime(exam.hardCloseAt)}</dd></div>
-            <div><dt className="text-slate-500">Duration</dt><dd className="font-medium">{exam.durationMinutes} min</dd></div>
+            <div><dt className="text-fg-subtle">Entry opens</dt><dd className="font-medium">{formatDateTime(exam.entryOpensAt)}</dd></div>
+            <div><dt className="text-fg-subtle">Entry closes</dt><dd className="font-medium">{formatDateTime(exam.entryClosesAt)}</dd></div>
+            <div><dt className="text-fg-subtle">Hard close</dt><dd className="font-medium">{formatDateTime(exam.hardCloseAt)}</dd></div>
+            <div><dt className="text-fg-subtle">Duration</dt><dd className="font-medium">{exam.durationMinutes} min</dd></div>
           </dl>
         </Card>
         <Card title="Settings">
           <dl className="grid gap-4 text-sm sm:grid-cols-2">
-            <div><dt className="text-slate-500">Proctoring</dt><dd className="mt-1 flex flex-wrap gap-1">{exam.capabilities.length ? exam.capabilities.map((c) => <Tag key={c}>{c.replaceAll('_', ' ').toLowerCase()}</Tag>) : 'None'}</dd></div>
-            <div><dt className="text-slate-500">Access code</dt><dd className="font-medium">{exam.accessCodeSet ? 'Required' : 'None'}</dd></div>
-            <div><dt className="text-slate-500">Results</dt><dd className="font-medium">{exam.resultReleaseMode.replaceAll('_', ' ').toLowerCase()} · {exam.resultVisibility.replaceAll('_', ' ').toLowerCase()}</dd></div>
-            <div><dt className="text-slate-500">Spotlight</dt><dd className="font-medium">{exam.spotlightEnabled ? `On (${exam.spotlightRadiusPx}px)` : 'Off'}</dd></div>
+            <div><dt className="text-fg-subtle">Proctoring</dt><dd className="mt-1 flex flex-wrap gap-1">{exam.capabilities.length ? exam.capabilities.map((c) => <Tag key={c}>{c.replaceAll('_', ' ').toLowerCase()}</Tag>) : 'None'}</dd></div>
+            <div><dt className="text-fg-subtle">Access code</dt><dd className="font-medium">{exam.accessCodeSet ? 'Required' : 'None'}</dd></div>
+            <div><dt className="text-fg-subtle">Results</dt><dd className="font-medium">{exam.resultReleaseMode.replaceAll('_', ' ').toLowerCase()} · {exam.resultVisibility.replaceAll('_', ' ').toLowerCase()}</dd></div>
+            <div><dt className="text-fg-subtle">Spotlight</dt><dd className="font-medium">{exam.spotlightEnabled ? `On (${exam.spotlightRadiusPx}px)` : 'Off'}</dd></div>
           </dl>
         </Card>
         {snapshots.data ? (
           <Card title="Paper preparation" actions={snapshots.data.failed > 0 ? <Button variant="secondary" onClick={() => void retry()}>Retry failed</Button> : null}>
-            <p className="mb-3 text-sm text-slate-600">Each candidate's paper is prepared from {formatDateTime(snapshots.data.startsAt)}.</p>
-            <div className="mb-2 h-2 rounded bg-slate-100" aria-hidden>
-              <div className="h-2 rounded bg-emerald-500" style={{ width: `${snapshots.data.total ? (snapshots.data.generated / snapshots.data.total) * 100 : 0}%` }} />
+            <p className="mb-3 text-sm text-fg-muted">Each candidate's paper is prepared from {formatDateTime(snapshots.data.startsAt)}.</p>
+            <div className="mb-2 h-2 rounded bg-raised" aria-hidden>
+              <div className="h-2 rounded bg-accent" style={{ width: `${snapshots.data.total ? (snapshots.data.generated / snapshots.data.total) * 100 : 0}%` }} />
             </div>
             <p className="text-sm">{snapshots.data.generated} of {snapshots.data.total} ready{snapshots.data.failed ? `, ${snapshots.data.failed} failed` : ''} · {snapshots.data.status.replaceAll('_', ' ').toLowerCase()}</p>
-            {snapshots.data.failures.map((f) => <p key={f.attemptId} className="mt-1 text-xs text-red-700">{f.reason}</p>)}
+            {snapshots.data.failures.map((f) => <p key={f.attemptId} className="mt-1 text-xs text-danger">{f.reason}</p>)}
           </Card>
         ) : null}
       </div>
@@ -141,7 +141,7 @@ function Overview({ exam }: { exam: ExamView }) {
               {ACTION_COPY[a].label}
             </Button>
           ))}
-          {actions.length === 0 && exam.status !== 'DRAFT' ? <p className="text-sm text-slate-600">No actions right now.</p> : null}
+          {actions.length === 0 && exam.status !== 'DRAFT' ? <p className="text-sm text-fg-muted">No actions right now.</p> : null}
         </div>
       </Card>
       {pending ? (
@@ -163,17 +163,17 @@ function Candidates({ exam }: { exam: ExamView }) {
     <>
       <Table head={['Candidate', 'ID', 'Source', 'Extra time', 'Accessibility', 'Attempt', '']}>
         {(candidates.data ?? []).map((c) => (
-          <tr key={c.userId} className="hover:bg-slate-50">
+          <tr key={c.userId} className="hover:bg-fg/5">
             <td className="px-4 py-3 font-medium">{c.fullName ?? '—'}</td>
-            <td className="px-4 py-3 text-slate-600">{c.externalId ?? '—'}</td>
-            <td className="px-4 py-3 text-slate-600">{c.source.toLowerCase()}</td>
+            <td className="px-4 py-3 text-fg-muted">{c.externalId ?? '—'}</td>
+            <td className="px-4 py-3 text-fg-muted">{c.source.toLowerCase()}</td>
             <td className="px-4 py-3">{c.extraMinutes ? `+${c.extraMinutes} min` : '—'}</td>
             <td className="px-4 py-3">{c.accessibilityMode ? <Tag tone="green">on</Tag> : '—'}</td>
             <td className="px-4 py-3"><Tag>{(c.attemptStatus ?? 'none').replaceAll('_', ' ').toLowerCase()}</Tag></td>
             <td className="space-x-3 px-4 py-3 text-right text-sm">
-              <button type="button" className="font-medium text-emerald-700 hover:underline" onClick={() => setEditing(c)}>Accommodation</button>
+              <button type="button" className="font-medium text-accent-text hover:underline" onClick={() => setEditing(c)}>Accommodation</button>
               {c.attemptStatus === 'GRADED' && c.attemptId ? (
-                <button type="button" className="font-medium text-emerald-700 hover:underline" onClick={() => setHistory(c)}>Score history</button>
+                <button type="button" className="font-medium text-accent-text hover:underline" onClick={() => setHistory(c)}>Score history</button>
               ) : null}
             </td>
           </tr>
@@ -223,7 +223,7 @@ function AccommodationDialog({ exam, candidate, onClose }: { exam: ExamView; can
           </Field>
         </div>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={a11y} onChange={(e) => setA11y(e.target.checked)} />
+          <input type="checkbox" className="h-4 w-4 accent-accent" checked={a11y} onChange={(e) => setA11y(e.target.checked)} />
           Accessibility mode (larger text, no spotlight, full keyboard use)
         </label>
         <Field label="Notes for proctors"><textarea className={INPUT} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} /></Field>
@@ -244,7 +244,7 @@ function HistoryDialog({ examId, attemptId, name, onClose }: { examId: string; a
             <td className="px-4 py-2">{formatDateTime(h.at)}</td>
             <td className="px-4 py-2">{h.oldTotal ?? '—'}</td>
             <td className="px-4 py-2 font-semibold">{h.newTotal}</td>
-            <td className="px-4 py-2 text-slate-700">{h.reason.replaceAll('_', ' ').toLowerCase()}</td>
+            <td className="px-4 py-2 text-fg-muted">{h.reason.replaceAll('_', ' ').toLowerCase()}</td>
           </tr>
         ))}
       </Table>
@@ -295,7 +295,7 @@ function Proctors({ exam }: { exam: ExamView }) {
   const needed = total === null ? 0 : Math.ceil(total / LIVE_HARD_CAP);
   return (
     <Card title="Proctors">
-      <p className="mb-3 text-sm text-slate-600">
+      <p className="mb-3 text-sm text-fg-muted">
         Assigned proctors review this exam's flagged attempts and can extend time or end attempts.
         {live ? ` On this live exam they also watch webcam and screen feeds: at most ${LIVE_HARD_CAP} candidates each (${LIVE_RECOMMENDED} recommended).` : ''}
       </p>
@@ -304,9 +304,9 @@ function Proctors({ exam }: { exam: ExamView }) {
         onAdd={(p) => { setAdded((k) => [...k, p]); void save([...ids, p.id]); }}
         onRemove={(id) => void save(ids.filter((x) => x !== id))} />
       {live && exam.status !== 'DRAFT' && coverage.length > 0 ? (
-        <div className="mt-5 border-t border-slate-200 pt-4">
+        <div className="mt-5 border-t border-line pt-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-semibold text-slate-900">Live coverage{total !== null ? ` · ${total} candidates` : ''}</h3>
+            <h3 className="font-semibold text-fg">Live coverage{total !== null ? ` · ${total} candidates` : ''}</h3>
             <Button variant="secondary" disabled={!candidates.data || ids.length === 0}
               onClick={() => void assign(splitEvenly(ids, (candidates.data ?? []).map((c) => c.userId)), 'Candidates split between the proctors.')}>
               Split candidates evenly
@@ -317,8 +317,8 @@ function Proctors({ exam }: { exam: ExamView }) {
             {coverage.map((a) => (
               <li key={a.proctorId} className="flex items-center justify-between">
                 <span>{a.proctorName ?? a.proctorId}{a.candidateIds.length === 0 ? ' (whole exam)' : ''}</span>
-                <span className={a.covers !== null && a.covers > LIVE_HARD_CAP ? 'font-semibold text-red-700'
-                  : a.covers !== null && a.covers > LIVE_RECOMMENDED ? 'font-semibold text-amber-700' : 'text-slate-600'}>
+                <span className={a.covers !== null && a.covers > LIVE_HARD_CAP ? 'font-semibold text-danger'
+                  : a.covers !== null && a.covers > LIVE_RECOMMENDED ? 'font-semibold text-warning' : 'text-fg-muted'}>
                   {a.covers ?? '…'} candidates
                 </span>
               </li>
@@ -369,9 +369,9 @@ function Results({ exam }: { exam: ExamView }) {
           <div className="flex h-40 items-end gap-1" role="img" aria-label="Number of candidates per 10% score band">
             {d.scores.histogramByTenPercent.map((n, i) => (
               <div key={i} className="flex flex-1 flex-col items-center gap-1">
-                <span className="text-xs text-slate-600">{n || ''}</span>
-                <div className="w-full rounded-t bg-emerald-500" style={{ height: `${(n / peak) * 120}px` }} />
-                <span className="text-[10px] text-slate-500">{i * 10}%</span>
+                <span className="text-xs text-fg-muted">{n || ''}</span>
+                <div className="w-full rounded-t bg-accent" style={{ height: `${(n / peak) * 120}px` }} />
+                <span className="text-[10px] text-fg-subtle">{i * 10}%</span>
               </div>
             ))}
           </div>
@@ -386,29 +386,29 @@ function Results({ exam }: { exam: ExamView }) {
                 <li key={f.code} className="flex justify-between"><span>{f.code.replaceAll('_', ' ').toLowerCase()}</span><span className="font-semibold">{f.flags}</span></li>
               ))}
             </ul>
-          ) : <p className="text-sm text-slate-600">No proctoring flags.</p>}
+          ) : <p className="text-sm text-fg-muted">No proctoring flags.</p>}
           {flags.data ? (
-            <p className="mt-3 text-xs text-slate-500">
+            <p className="mt-3 text-xs text-fg-subtle">
               Review cases: {Object.entries(flags.data.casesByStatus).map(([s, n]) => `${n} ${s.replaceAll('_', ' ').toLowerCase()}`).join(', ') || 'none'} ·{' '}
-              <Link to={`/review?examId=${exam.id}`} className="text-emerald-700 hover:underline">open review queue</Link>
+              <Link to={`/review?examId=${exam.id}`} className="text-accent-text hover:underline">open review queue</Link>
             </p>
           ) : null}
         </Card>
       </div>
 
       <Card title="Questions">
-        <p className="mb-3 text-sm text-slate-600">Difficulty is the average share of marks earned (higher is easier). Discrimination compares the top and bottom 27% of candidates; low or negative values suggest a faulty question or key.</p>
+        <p className="mb-3 text-sm text-fg-muted">Difficulty is the average share of marks earned (higher is easier). Discrimination compares the top and bottom 27% of candidates; low or negative values suggest a faulty question or key.</p>
         <Table head={['Question', 'Responses', 'Difficulty', 'Discrimination', '']}>
           {d.items.map((item) => (
             <tr key={`${item.paperItemId}-${item.questionVersionId}`}>
               <td className="px-4 py-2"><QuestionStem id={item.questionVersionId} /></td>
               <td className="px-4 py-2">{item.responses}</td>
               <td className="px-4 py-2">{Math.round(item.difficulty * 100)}%</td>
-              <td className={`px-4 py-2 ${item.discrimination !== null && item.discrimination < 0.1 ? 'font-semibold text-red-700' : ''}`}>
+              <td className={`px-4 py-2 ${item.discrimination !== null && item.discrimination < 0.1 ? 'font-semibold text-danger' : ''}`}>
                 {item.discrimination ?? '—'}
               </td>
               <td className="px-4 py-2 text-right">
-                <button type="button" className="text-sm font-medium text-emerald-700 hover:underline" onClick={() => setRegrade(item)}>Regrade</button>
+                <button type="button" className="text-sm font-medium text-accent-text hover:underline" onClick={() => setRegrade(item)}>Regrade</button>
               </td>
             </tr>
           ))}
@@ -421,10 +421,10 @@ function Results({ exam }: { exam: ExamView }) {
 
 function Stat({ label, value, sub }: { label: string; value: number | string; sub?: string }) {
   return (
-    <div className="rounded-md border border-slate-200 bg-white p-4">
-      <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</div>
-      <div className="mt-1 text-2xl font-bold text-slate-900">{value}</div>
-      {sub ? <div className="text-xs text-slate-500">{sub}</div> : null}
+    <div className="rounded-md border border-line bg-surface p-4">
+      <div className="text-xs font-semibold uppercase tracking-wide text-fg-subtle">{label}</div>
+      <div className="mt-1 text-2xl font-bold text-fg">{value}</div>
+      {sub ? <div className="text-xs text-fg-subtle">{sub}</div> : null}
     </div>
   );
 }
@@ -472,15 +472,15 @@ function RegradeDialog({ exam, item, onClose }: { exam: ExamView; item: Dashboar
       </>}>
       {result ? <Alert tone="success">{result}</Alert> : (
         <div className="space-y-4">
-          <p className="text-sm text-slate-600">The original question stays unchanged; the correction applies to this exam only, and every score change is recorded.</p>
+          <p className="text-sm text-fg-muted">The original question stays unchanged; the correction applies to this exam only, and every score change is recorded.</p>
           <label className="flex items-center gap-2 text-sm font-medium">
-            <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={fixKey} onChange={(e) => setFixKey(e.target.checked)} />
+            <input type="checkbox" className="h-4 w-4 accent-accent" checked={fixKey} onChange={(e) => setFixKey(e.target.checked)} />
             Correct the answer key
           </label>
           {fixKey && current ? <PayloadEditor payload={current} onChange={setPayload} readOnly={false} errorFor={() => null} /> : null}
           {fixKey && !current ? <Spinner /> : null}
           <label className="flex items-center gap-2 text-sm font-medium">
-            <input type="checkbox" className="h-4 w-4 accent-emerald-600" checked={fixRule} onChange={(e) => setFixRule(e.target.checked)} />
+            <input type="checkbox" className="h-4 w-4 accent-accent" checked={fixRule} onChange={(e) => setFixRule(e.target.checked)} />
             Change the scoring
           </label>
           {fixRule ? (
@@ -536,8 +536,8 @@ function LateAnswers({ exam }: { exam: ExamView }) {
               <td className="px-4 py-2"><Tag tone={l.decision === 'ACCEPTED' ? 'green' : l.decision === 'IGNORED' ? 'neutral' : 'amber'}>{l.decision.toLowerCase()}</Tag></td>
               <td className="space-x-3 px-4 py-2 text-right text-sm">
                 {l.decision === 'PENDING' ? <>
-                  <button type="button" className="font-medium text-emerald-700 hover:underline" onClick={() => void decide(l.attemptId, l.id, 'ACCEPTED')}>Accept</button>
-                  <button type="button" className="font-medium text-slate-600 hover:underline" onClick={() => void decide(l.attemptId, l.id, 'IGNORED')}>Ignore</button>
+                  <button type="button" className="font-medium text-accent-text hover:underline" onClick={() => void decide(l.attemptId, l.id, 'ACCEPTED')}>Accept</button>
+                  <button type="button" className="font-medium text-fg-muted hover:underline" onClick={() => void decide(l.attemptId, l.id, 'IGNORED')}>Ignore</button>
                 </> : null}
               </td>
             </tr>

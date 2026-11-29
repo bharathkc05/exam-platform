@@ -17,13 +17,13 @@ export function ExamsListPage() {
       {exams.data && exams.data.length > 0 ? (
         <Table head={['Exam', 'Opens', 'Duration', 'Candidates', 'Status']}>
           {exams.data.map((exam) => (
-            <tr key={exam.id} className="hover:bg-slate-50">
+            <tr key={exam.id} className="hover:bg-fg/5">
               <td className="px-4 py-3 font-semibold">
-                <Link to={`/author/exams/${exam.id}`} className="text-emerald-700 hover:underline">{exam.title}</Link>
+                <Link to={`/author/exams/${exam.id}`} className="text-accent-text hover:underline">{exam.title}</Link>
               </td>
-              <td className="px-4 py-3 text-slate-700">{formatDateTime(exam.entryOpensAt)}</td>
-              <td className="px-4 py-3 text-slate-700">{exam.durationMinutes} min</td>
-              <td className="px-4 py-3 text-slate-700">
+              <td className="px-4 py-3 text-fg-muted">{formatDateTime(exam.entryOpensAt)}</td>
+              <td className="px-4 py-3 text-fg-muted">{exam.durationMinutes} min</td>
+              <td className="px-4 py-3 text-fg-muted">
                 {exam.cohortIds.length} cohort{exam.cohortIds.length === 1 ? '' : 's'}
                 {exam.candidateIds.length ? ` + ${exam.candidateIds.length} individual` : ''}
               </td>

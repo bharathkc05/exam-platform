@@ -1,7 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Link } from 'react-router';
-import { Alert, Button, Field, INPUT, Spinner, ThemeToggle } from '@/components/ui';
-import { UserMenu } from '@/components/UserMenu';
+import { AppShell, PageHeading, Section } from '@/components/AppShell';
+import { Alert, Button, Field, INPUT, Spinner } from '@/components/ui';
 import { CheckCircleIcon } from '@/components/ui/icons';
 import { useMe, useUpdatePersonalDetails, type PersonalDetailsInput } from '@/features/auth/session';
 import { ApiError } from '@/lib/api/client';
@@ -58,43 +57,24 @@ function formOf(me: Me): Form {
 export function ProfilePage() {
   const me = useMe();
   return (
-    <div className="min-h-screen bg-canvas text-fg">
-      <header className="flex h-[62px] items-center gap-6 bg-[#141416] px-4 text-white sm:px-12">
-        <Link to="/" aria-label="ExamPlatform home" className="flex items-center gap-1 text-section font-bold tracking-tight text-white">
-          ExamPlatform<span aria-hidden className="ml-0.5 h-4 w-2.5 rounded-[1px] bg-accent" />
-        </Link>
-        <span aria-hidden className="hidden h-5 w-px bg-white/30 sm:block" />
-        <nav aria-label="Main" className="flex h-full items-stretch">
-          <Link to="/" className="flex items-center border-b-[3px] border-transparent px-3 text-note text-white/70 hover:text-white sm:px-6">Home</Link>
-          <span aria-current="page" className="flex items-center border-b-[3px] border-accent px-3 text-note font-semibold sm:px-6">Profile</span>
-        </nav>
-        <div className="ml-auto flex items-center gap-3 sm:gap-5">
-          <ThemeToggle className="!text-white hover:!bg-white/10" />
-          <UserMenu onDark />
-        </div>
-      </header>
-      <main className="mx-auto w-full max-w-[1100px] px-4 pb-16 pt-10 sm:px-8 sm:pt-14">
-        <h1 className="text-section font-semibold sm:text-[1.5rem]">Your profile</h1>
-        <p className="mt-1.5 text-note text-fg">Your account, and the personal details you choose to share.</p>
-        {me.isPending ? <div className="mt-8"><Spinner /></div> : null}
-        {me.data ? (
-          <div className="mt-10 space-y-12">
-            <AccountCard me={me.data} />
-            <PersonalDetailsCard me={me.data} />
-          </div>
-        ) : null}
-      </main>
-    </div>
+    <AppShell width="narrow">
+      <PageHeading title="Your profile" description="Your account, and the personal details you choose to share." />
+      {me.isPending ? <Spinner /> : null}
+      {me.data ? (
+        <>
+          <AccountCard me={me.data} />
+          <PersonalDetailsCard me={me.data} />
+        </>
+      ) : null}
+    </AppShell>
   );
 }
 
 function Panel({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return (
-    <section>
-      <h2 className="text-section font-semibold">{title}</h2>
-      {description ? <p className="mt-1 text-note text-fg-muted">{description}</p> : null}
-      <div className="mt-5 rounded-box bg-surface px-5 py-6 sm:px-8 sm:py-8">{children}</div>
-    </section>
+    <Section title={title} description={description}>
+      <div className="rounded-box bg-surface px-5 py-6 sm:px-8 sm:py-8">{children}</div>
+    </Section>
   );
 }
 

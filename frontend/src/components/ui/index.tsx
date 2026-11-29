@@ -62,15 +62,16 @@ export function Card({ title, actions, children, className = '' }: {
   children: ReactNode;
   className?: string;
 }) {
+  // Reference Dashboard.png: soft, borderless surface panels with generous padding.
   return (
-    <section className={`rounded-box border border-line bg-surface ${className}`}>
+    <section className={`rounded-box bg-surface ${className}`}>
       {title ? (
-        <header className="flex items-center justify-between border-b border-line px-5 py-4">
-          <h2 className="text-body font-semibold text-fg">{title}</h2>
+        <header className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 sm:px-7 sm:pt-6">
+          <h2 className="text-section font-semibold text-fg">{title}</h2>
           {actions}
         </header>
       ) : null}
-      <div className="p-5">{children}</div>
+      <div className="px-5 py-5 sm:px-7 sm:py-6">{children}</div>
     </section>
   );
 }
@@ -108,15 +109,11 @@ export function Tag({ children, tone = 'neutral' }: { children: ReactNode; tone?
   return <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-caption font-medium ${tones[tone]}`}>{children}</span>;
 }
 
-/** The product mark: a neutral logotype of this platform (never another company's brand). */
+/** The product mark: the "ExamPlatform" wordmark with the green block (reference Dashboard.png). */
 export function Brand({ size = 'md' }: { size?: 'md' | 'lg' }) {
-  const box = size === 'lg' ? 'h-9 w-9 text-body' : 'h-7 w-7 text-caption';
   return (
-    <span className={`flex items-center gap-2 font-bold tracking-tight text-fg ${size === 'lg' ? 'text-section' : 'text-body'}`}>
-      <span className={`flex items-center justify-center rounded-field bg-accent font-bold text-accent-fg ${box}`} aria-hidden>
-        {'</>'}
-      </span>
-      ExamPlatform
+    <span className={`flex items-center gap-1 font-bold tracking-tight text-fg ${size === 'lg' ? 'text-[1.5rem]' : 'text-[1.1875rem]'}`}>
+      ExamPlatform<span aria-hidden className={`ml-0.5 rounded-[1px] bg-accent ${size === 'lg' ? 'h-[19px] w-[11px]' : 'h-[15px] w-[9px]'}`} />
     </span>
   );
 }
@@ -190,31 +187,12 @@ export function Collapsible({ title, open, onToggle, children, className = '', h
   );
 }
 
-/** Top bar of the in-app screens (reference 4): canvas background, hairline bottom border. */
-export function AppHeader({ children }: { children?: ReactNode }) {
-  return (
-    <header className="flex h-16 items-center justify-between border-b border-line bg-canvas px-6">
-      <Brand />
-      <div className="flex items-center gap-4 text-caption text-fg-muted">
-        {children}
-        <ThemeToggle />
-      </div>
-    </header>
-  );
-}
-
-export function Page({ children, header }: { children: ReactNode; header?: ReactNode }) {
-  return (
-    <div className="min-h-screen bg-canvas text-fg">
-      {header ?? <AppHeader />}
-      <main className="mx-auto w-full max-w-5xl px-6 py-8">{children}</main>
-    </div>
-  );
-}
-
 /** Shared input styling for forms (reference 2): black field, grey hairline, 6 px radius, 44 px tall. */
 export const INPUT = `block h-11 w-full rounded-field border border-control bg-field px-[15px] text-body text-fg
   focus:border-fg focus:outline-none disabled:cursor-not-allowed disabled:border-line-strong disabled:text-fg-subtle`;
+
+/** A compact control for filter bars (sits in a row; the caller sets its width, e.g. `${FILTER} w-44`). */
+export const FILTER = INPUT.replace('w-full', 'w-auto max-w-full');
 
 /** A labelled form control with an optional error message (announced to screen readers). */
 export function Field({ label, error, hint, required = false, children, className = '' }: {
@@ -285,12 +263,12 @@ export function Modal({ title, children, actions, onClose, wide = false }: {
   );
 }
 
-/** A data table in the reference style: surface header, uppercase caption heads, hairline row dividers. */
+/** A data table: rounded hairline frame, surface header with uppercase caption heads, hairline row dividers. */
 export function Table({ head, children }: { head: ReactNode[]; children: ReactNode }) {
   return (
     <div className="overflow-x-auto rounded-box border border-line bg-canvas">
-      <table className="min-w-full text-body">
-        <thead className="table-head text-left">
+      <table className="min-w-full text-note">
+        <thead className="table-head bg-surface text-left">
           <tr className="border-b border-line">{head.map((h, i) => <th key={i} scope="col" className="px-[18px] py-3 font-normal">{h}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-line">{children}</tbody>

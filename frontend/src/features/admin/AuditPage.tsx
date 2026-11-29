@@ -46,12 +46,12 @@ export function AuditPage() {
           {rows.map((r) => (
             <tr key={r.seq} className="align-top">
               <td className="px-4 py-2 font-mono text-xs">{r.seq}</td>
-              <td className="whitespace-nowrap px-4 py-2 text-slate-600">{formatDateTime(r.occurredAt)}</td>
+              <td className="whitespace-nowrap px-4 py-2 text-fg-muted">{formatDateTime(r.occurredAt)}</td>
               <td className="px-4 py-2"><Tag>{r.action.replaceAll('_', ' ').toLowerCase()}</Tag></td>
-              <td className="px-4 py-2 text-xs text-slate-600">{r.actorRole?.toLowerCase()}{r.actorId ? ` ${r.actorId.slice(0, 8)}` : ''}{r.ip ? ` · ${r.ip}` : ''}</td>
-              <td className="px-4 py-2 text-xs text-slate-600">{r.targetType}{r.targetId ? ` ${r.targetId.slice(0, 8)}` : ''}</td>
+              <td className="px-4 py-2 text-xs text-fg-muted">{r.actorRole?.toLowerCase()}{r.actorId ? ` ${r.actorId.slice(0, 8)}` : ''}{r.ip ? ` · ${r.ip}` : ''}</td>
+              <td className="px-4 py-2 text-xs text-fg-muted">{r.targetType}{r.targetId ? ` ${r.targetId.slice(0, 8)}` : ''}</td>
               <td className="px-4 py-2 text-xs">{r.reason ?? ''}</td>
-              <td className="max-w-xs truncate px-4 py-2 font-mono text-xs text-slate-600">{JSON.stringify(r.details)}</td>
+              <td className="max-w-xs truncate px-4 py-2 font-mono text-xs text-fg-muted">{JSON.stringify(r.details)}</td>
             </tr>
           ))}
         </Table>

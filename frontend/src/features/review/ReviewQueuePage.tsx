@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { PageHeading, WorkspaceShell } from '@/components/WorkspaceShell';
-import { Alert, INPUT, Spinner, Table, Tag } from '@/components/ui';
+import { Alert, FILTER, Spinner, Table, Tag } from '@/components/ui';
 import { formatDateTime } from '@/lib/time/serverClock';
 import { BAND_TONE, label, reviewApi, type Band, type CaseStatus } from './api';
 
@@ -39,24 +39,24 @@ export function ReviewQueuePage() {
     <WorkspaceShell>
       <PageHeading title="Review queue" />
       <div className="mb-4 flex flex-wrap gap-3">
-        <select className={`${INPUT} w-44`} aria-label="Status" value={filter.status} onChange={(e) => set('status', e.target.value)}>
+        <select className={`${FILTER} w-44`} aria-label="Status" value={filter.status} onChange={(e) => set('status', e.target.value)}>
           <option value="">Any status</option>
           <option value="OPEN">Open</option>
           <option value="IN_REVIEW">In review</option>
           <option value="RESOLVED">Resolved</option>
         </select>
-        <select className={`${INPUT} w-40`} aria-label="Risk band" value={filter.band} onChange={(e) => set('band', e.target.value)}>
+        <select className={`${FILTER} w-40`} aria-label="Risk band" value={filter.band} onChange={(e) => set('band', e.target.value)}>
           <option value="">Any risk</option>
           <option value="HIGH">High</option>
           <option value="MEDIUM">Medium</option>
           <option value="LOW">Low</option>
         </select>
-        <select className={`${INPUT} w-64`} aria-label="Flag" value={filter.code} onChange={(e) => set('code', e.target.value)}>
+        <select className={`${FILTER} w-64`} aria-label="Flag" value={filter.code} onChange={(e) => set('code', e.target.value)}>
           <option value="">Any flag</option>
           {CODES.map((c) => <option key={c} value={c}>{label(c)}</option>)}
         </select>
         {filter.examId ? (
-          <button type="button" className="text-sm font-medium text-emerald-700 hover:underline" onClick={() => set('examId', '')}>Show all exams</button>
+          <button type="button" className="text-sm font-medium text-accent-text hover:underline" onClick={() => set('examId', '')}>Show all exams</button>
         ) : null}
       </div>
       {queue.isPending ? <Spinner /> : null}
@@ -65,16 +65,16 @@ export function ReviewQueuePage() {
       {queue.data && queue.data.length > 0 ? (
         <Table head={['Risk', 'Candidate', 'Exam', 'Flags', 'Score', 'Submitted', 'Status']}>
           {queue.data.map((c) => (
-            <tr key={c.caseId} className="hover:bg-slate-50">
+            <tr key={c.caseId} className="hover:bg-fg/5">
               <td className="px-4 py-3"><Tag tone={BAND_TONE[c.band]}>{c.band.toLowerCase()}</Tag></td>
               <td className="px-4 py-3">
-                <Link to={`/review/cases/${c.caseId}`} className="font-semibold text-emerald-700 hover:underline">{c.candidateName ?? 'Candidate'}</Link>
-                {c.candidateExternalId ? <span className="ml-2 text-xs text-slate-500">{c.candidateExternalId}</span> : null}
+                <Link to={`/review/cases/${c.caseId}`} className="font-semibold text-accent-text hover:underline">{c.candidateName ?? 'Candidate'}</Link>
+                {c.candidateExternalId ? <span className="ml-2 text-xs text-fg-subtle">{c.candidateExternalId}</span> : null}
               </td>
-              <td className="px-4 py-3 text-slate-700">{c.examTitle ?? '—'}</td>
+              <td className="px-4 py-3 text-fg-muted">{c.examTitle ?? '—'}</td>
               <td className="px-4 py-3">{c.flagCount}</td>
               <td className="px-4 py-3">{c.score}</td>
-              <td className="px-4 py-3 text-slate-600">{formatDateTime(c.submittedAt)}</td>
+              <td className="px-4 py-3 text-fg-muted">{formatDateTime(c.submittedAt)}</td>
               <td className="px-4 py-3">
                 <Tag tone={c.status === 'RESOLVED' ? 'green' : c.status === 'IN_REVIEW' ? 'amber' : 'neutral'}>{label(c.status)}</Tag>
                 {c.escalated && c.status !== 'RESOLVED' ? <Tag tone="red">escalated</Tag> : null}
