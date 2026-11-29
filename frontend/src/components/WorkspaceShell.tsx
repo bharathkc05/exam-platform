@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
-import { Brand, Button, ThemeToggle } from '@/components/ui';
-import { useLogout, useMe } from '@/features/auth/session';
+import { Brand, ThemeToggle } from '@/components/ui';
+import { UserMenu } from '@/components/UserMenu';
+import { useMe } from '@/features/auth/session';
 import type { Role } from '@/lib/api/types';
 
 const TABS: Record<Role, { to: string; label: string }[]> = {
@@ -29,7 +30,6 @@ const TABS: Record<Role, { to: string; label: string }[]> = {
 /** Staff workspace frame: the reference top bar (canvas, hairline border) with the role's tabs, then the content. */
 export function ExaminerShell({ children }: { children: ReactNode }) {
   const me = useMe();
-  const logout = useLogout();
   const tabs = me.data ? TABS[me.data.role] : [];
   return (
     <div className="min-h-screen bg-canvas text-fg">
@@ -45,9 +45,8 @@ export function ExaminerShell({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-4 text-caption text-fg-muted">
-          <span>{me.data?.fullName}</span>
           <ThemeToggle />
-          <Button variant="secondary" onClick={() => logout.mutate()}>Sign out</Button>
+          <UserMenu />
         </div>
       </header>
       <main className="mx-auto w-full max-w-7xl px-6 py-6">{children}</main>

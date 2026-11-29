@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
-import { Alert, AppHeader, Button, LinkButton, Page, Spinner, Tag } from '@/components/ui';
-import { useLogout, useMe } from '@/features/auth/session';
+import { Alert, AppHeader, LinkButton, Page, Spinner, Tag } from '@/components/ui';
+import { UserMenu } from '@/components/UserMenu';
 import { api } from '@/lib/api/client';
 import { isEnded, type Capability, type MyExam } from '@/lib/api/types';
 import { formatRemaining } from '@/lib/time/serverClock';
@@ -29,8 +28,6 @@ function useNow(intervalMs = 1_000): number {
 
 /** PRD §6.1 step 1: upcoming tests with countdowns and requirements. */
 export function MyExamsPage() {
-  const me = useMe();
-  const logout = useLogout();
   const exams = useQuery({ queryKey: ['me', 'exams'], queryFn: () => api<MyExam[]>('/api/me/exams') });
   const now = useNow();
   const active = exams.data?.filter((e) => !isEnded(e.attemptStatus) && e.examStatus !== 'CANCELLED') ?? [];
@@ -39,9 +36,7 @@ export function MyExamsPage() {
   return (
     <Page header={
       <AppHeader>
-        <Link to="/me/privacy" className="hover:text-white hover:underline">Privacy &amp; my data</Link>
-        <span>{me.data?.fullName}</span>
-        <Button variant="dark" onClick={() => logout.mutate()}>Sign out</Button>
+        <UserMenu />
       </AppHeader>
     }>
       <h1 className="mb-1 text-2xl font-bold text-slate-900">My tests</h1>

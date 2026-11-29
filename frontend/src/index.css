@@ -238,3 +238,51 @@
   -webkit-user-select: none;
   user-select: none;
 }
+
+/*
+ * Sign-in / sign-up ambient panel (PRD AUTH-8/9 screens): blurred geometric and organic shapes drifting in a slow
+ * loop. Decorative only; it stops for prefers-reduced-motion.
+ */
+@layer components {
+  .ambient-shape {
+    position: absolute;
+    filter: blur(56px);
+    opacity: 0.6;
+    will-change: transform;
+    animation-duration: 26s;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+  }
+
+  .ambient-drift-1 { animation-name: ep-drift-1; }
+  .ambient-drift-2 { animation-name: ep-drift-2; animation-duration: 32s; }
+  .ambient-drift-3 { animation-name: ep-drift-3; animation-duration: 38s; }
+  .ambient-morph { animation-name: ep-morph; animation-duration: 22s; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ambient-shape { animation: none; }
+  }
+}
+
+@keyframes ep-drift-1 {
+  0%, 100% { transform: translate(0, 0) scale(1) rotate(0deg); }
+  33% { transform: translate(18%, 12%) scale(1.15) rotate(25deg); }
+  66% { transform: translate(-8%, 22%) scale(0.92) rotate(-15deg); }
+}
+
+@keyframes ep-drift-2 {
+  0%, 100% { transform: translate(0, 0) scale(1) rotate(45deg); }
+  40% { transform: translate(-20%, -14%) scale(1.2) rotate(90deg); }
+  70% { transform: translate(10%, -6%) scale(0.9) rotate(20deg); }
+}
+
+@keyframes ep-drift-3 {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(-16%, 18%) scale(1.25); }
+}
+
+@keyframes ep-morph {
+  0%, 100% { border-radius: 42% 58% 70% 30% / 45% 45% 55% 55%; transform: translate(0, 0) rotate(0deg); }
+  33% { border-radius: 70% 30% 46% 54% / 30% 39% 61% 70%; transform: translate(10%, -12%) rotate(60deg); }
+  66% { border-radius: 30% 70% 70% 30% / 58% 30% 70% 42%; transform: translate(-12%, 8%) rotate(120deg); }
+}

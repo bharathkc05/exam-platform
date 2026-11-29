@@ -9,7 +9,17 @@ export interface Me {
   /** Roll number or HR ID from the import, when the organization uses one. */
   externalId?: string | null;
   role: Role;
+  /** PRD USR-6: the user's own optional details. */
+  gender?: Gender | null;
+  genderSelfDescribed?: string | null;
+  /** Stored as +91 and ten digits. */
+  contactNumber?: string | null;
+  college?: string | null;
+  googleLinked?: boolean;
+  hasPassword?: boolean;
 }
+
+export type Gender = 'MALE' | 'FEMALE' | 'NON_BINARY' | 'PREFER_NOT_TO_SAY' | 'SELF_DESCRIBED';
 
 export type Capability =
   | 'LOCKDOWN'
