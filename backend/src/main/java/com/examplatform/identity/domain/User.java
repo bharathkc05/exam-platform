@@ -66,6 +66,27 @@ public class User {
     @Column(name = "locked_until")
     private Instant lockedUntil;
 
+    /** False only for a self sign-up with a password until Google proves the address (PRD AUTH-8/9). */
+    @Column(name = "email_verified", nullable = false)
+    private boolean emailVerified = true;
+
+    /** The Google account's stable {@code sub} claim once linked (PRD AUTH-9). */
+    @Column(name = "google_subject")
+    private String googleSubject;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "gender")
+    private PersonalDetails.Gender gender;
+
+    @Column(name = "gender_self_described")
+    private String genderSelfDescribed;
+
+    @Column(name = "contact_number")
+    private String contactNumber;
+
+    @Column(name = "college")
+    private String college;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -104,6 +125,25 @@ public class User {
         return user;
     }
 
+    /**
+     * PRD AUTH-8: a self sign-up. Always a candidate, active at once; the address is unverified until Google proves it.
+     */
+    public static User signUp(UUID id, String email, String fullName, String passwordHash, Instant now) {
+        User user = new User(id, email, fullName, null, Role.STUDENT, now);
+        user.passwordHash = requireText(passwordHash, "passwordHash");
+        user.status = UserStatus.ACTIVE;
+        user.emailVerified = false;
+        return user;
+    }
+
+    /** PRD AUTH-9: a first Google sign-in with an unknown address creates a candidate without a password. */
+    public static User fromGoogle(UUID id, String email, String fullName, String googleSubject, Instant now) {
+        User user = new User(id, email, fullName, null, Role.STUDENT, now);
+        user.googleSubject = requireText(googleSubject, "googleSubject");
+        user.status = UserStatus.ACTIVE;
+        return user;
+    }
+
     public static String normalizeEmail(String email) {
         return requireText(email, "email").trim().toLowerCase(Locale.ROOT);
     }
@@ -130,6 +170,43 @@ public class User {
         resetLockout();
         revokeSessions(now);
         touch(now);
+    }
+
+    /**
+     * PRD AUTH-9: links a Google account whose verified address matches this account. If the address was never
+     * verified (a self sign-up), whoever registered it may not be its owner: the password is dropped and every session
+     * ends before the owner gets in (account pre-hijacking). An invited account becomes active.
+     *
+     * @return {@code true} if an unverified password was discarded
+     */
+    public boolean linkGoogle(String subject, Instant now) {
+        requireText(subject, "googleSubject");
+        if (status != UserStatus.ACTIVE && status != UserStatus.INVITED) {
+            throw new IdentityRuleViolation("cannot sign in with Google in status " + status);
+        }
+        if (googleSubject != null) {
+            if (!googleSubject.equals(subject)) {
+                throw new IdentityRuleViolation("the account is linked to another Google account");
+            }
+            return false;
+        }
+        boolean discarded = false;
+        if (!emailVerified) {
+            passwordHash = null;
+            revokeSessions(now);
+            discarded = true;
+        }
+        googleSubject = subject;
+        emailVerified = true;
+        status = UserStatus.ACTIVE;
+        resetLockout();
+        touch(now);
+        return discarded;
+    }
+
+    /** Google sign-in is open to active accounts; the password lockout does not apply to it. */
+    public boolean canSignInWithGoogle() {
+        return status == UserStatus.ACTIVE;
     }
 
     /** Whether a password check may even be attempted now (PRD AUTH-1, AUTH-5). */
@@ -221,6 +298,21 @@ public class User {
         touch(now);
     }
 
+    /** PRD USR-6: the user's own optional personal details. */
+    public void updatePersonalDetails(PersonalDetails details, Instant now) {
+        Objects.requireNonNull(details, "details");
+        requireNotAnonymized();
+        this.gender = details.gender();
+        this.genderSelfDescribed = details.genderSelfDescribed();
+        this.contactNumber = details.contactNumber();
+        this.college = details.college();
+        touch(now);
+    }
+
+    public PersonalDetails personalDetails() {
+        return new PersonalDetails(gender, genderSelfDescribed, contactNumber, college);
+    }
+
     /** PRD USR-4: profile default accommodation that pre-fills per-exam accommodations. */
     public void setAccommodationDefaults(int extraTimePct, boolean accessibilityMode, Instant now) {
         if (extraTimePct < 0 || extraTimePct > 100) {
@@ -245,6 +337,11 @@ public class User {
         this.status = UserStatus.ANONYMIZED;
         this.defaultExtraTimePct = 0;
         this.defaultAccessibilityMode = false;
+        this.googleSubject = null;
+        this.gender = null;
+        this.genderSelfDescribed = null;
+        this.contactNumber = null;
+        this.college = null;
         resetLockout();
         revokeSessions(now);
         touch(now);
@@ -336,6 +433,14 @@ public class User {
 
     public Instant createdAt() {
         return createdAt;
+    }
+
+    public boolean emailVerified() {
+        return emailVerified;
+    }
+
+    public String googleSubject() {
+        return googleSubject;
     }
 
     @Override

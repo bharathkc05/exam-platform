@@ -23,7 +23,7 @@ A HackerRank/HirePro-style web platform for running timed, randomized, proctored
 - Iris/gaze tracking.
 - Automated score deduction or automated termination based on AI signals.
 - Native lockdown browser / OS-level agents.
-- SSO/SAML, payments, multi-tenancy, question marketplace.
+- SSO/SAML (enterprise single sign-on), payments, multi-tenancy, question marketplace. Google sign-in for individual accounts is in scope (AUTH-9).
 - Subjective/essay questions and manual-marking workflows.
 
 ---
@@ -100,12 +100,16 @@ Requirement IDs are stable. Each is tagged with its phase. "MUST" is mandatory f
 
 ### 5.2 Users & Cohorts (P1)
 
+- **AUTH-8 Self sign-up (agreed 2026-11-29)**: anyone may create an account with full name, email and password (password rule as AUTH-1). A self-created account is always a STUDENT, active at once, and sees no exam until an ADMIN or EXAMINER adds it to a cohort. An address that already has an account (including an invited one) is refused with `EMAIL_TAKEN`. The address is not verified (no mail delivery yet); a later Google sign-in with the same address verifies it and discards the sign-up password (AUTH-9). Sign-up shares the `login:ip` rate limit.
+- **AUTH-9 Google sign-in (agreed 2026-11-29)**: "Continue with Google" is the only social sign-in. It uses OpenID Connect (authorization code + PKCE + nonce); only a Google-verified email is accepted. The Google account is matched by its stable subject, then by email: an existing ACTIVE or INVITED account is linked (an invited one becomes ACTIVE; an unverified self sign-up loses its password and sessions first, so a pre-registered address cannot be kept by whoever typed it); an unknown address becomes a new STUDENT. DEACTIVATED and ANONYMIZED accounts and accounts linked to a different Google account are refused. The button is shown only when the server has a Google client configured. Sessions are the same cookies as AUTH-2.
+
 - **USR-1** ADMIN creates users individually or by CSV import (columns: name, email, role, externalId, cohort codes).
   - Import is validated as a whole file first. Per-row errors are reported, and no partial import happens unless the admin chooses "import valid rows."
   - Duplicate emails are rejected.
 - **USR-2** New users receive an invite (set-password link valid 72 h) via in-app link generation. SMTP delivery is optional when configured.
 - **USR-3** Cohorts (batches/groups) are named, have a unique code, and contain STUDENT users. A candidate may belong to many cohorts.
 - **USR-4** Candidate profile holds an optional default accommodation (Section 5.12) that pre-fills per-exam accommodations.
+- **USR-6 Personal details (agreed 2026-11-29)**: every user can add and edit, on their own profile page, an optional gender (Male, Female, Non-binary, Prefer not to say, or a self-description up to 50 characters), an Indian mobile contact number (+91 and ten digits starting 6-9) and a college name (2-150 characters). Name, email, roll number and role remain admin-managed. The audit records which fields changed, never their values. The details are part of the DPDP export and are erased with the account (PRV-3). They are not shown on the pre-test details step (SYS-4), which stays as it is.
 - **USR-5** Users are never hard-deleted while referenced by attempts. Deactivation is a soft state. DPDP erasure is handled by anonymization (Section 5.14).
 
 ### 5.3 Question Banks & Questions (P1; CodeQuestion in P3)

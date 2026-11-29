@@ -28,6 +28,9 @@ class IdentityAudit {
     static final String INVITE_ACCEPTED = "INVITE_ACCEPTED";
     static final String PASSWORD_RESET_REQUESTED = "PASSWORD_RESET_REQUESTED";
     static final String PASSWORD_RESET = "PASSWORD_RESET";
+    static final String USER_SIGNED_UP = "USER_SIGNED_UP";
+    static final String GOOGLE_LINKED = "GOOGLE_LINKED";
+    static final String PERSONAL_DETAILS_UPDATED = "PERSONAL_DETAILS_UPDATED";
     static final String COHORT_CREATED = "COHORT_CREATED";
     static final String COHORT_MEMBERS_CHANGED = "COHORT_MEMBERS_CHANGED";
 

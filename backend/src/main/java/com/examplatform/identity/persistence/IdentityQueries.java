@@ -21,7 +21,9 @@ import org.springframework.stereotype.Repository;
 public class IdentityQueries {
 
     public record UserRow(UUID id, String email, String fullName, String externalId, Role role, String status,
-                          int defaultExtraTimePct, boolean defaultAccessibilityMode, Instant createdAt) {
+                          int defaultExtraTimePct, boolean defaultAccessibilityMode, Instant createdAt,
+                          String gender, String genderSelfDescribed, String contactNumber, String college,
+                          boolean googleLinked, boolean hasPassword) {
     }
 
     public record CohortRow(UUID id, String code, String name, int memberCount, Instant createdAt) {
@@ -29,7 +31,8 @@ public class IdentityQueries {
 
     private static final String USER_COLUMNS = """
             SELECT id, email, full_name, external_id, role, status, default_extra_time_pct,
-                   default_accessibility_mode, created_at
+                   default_accessibility_mode, created_at, gender, gender_self_described, contact_number, college,
+                   google_subject IS NOT NULL AS google_linked, password_hash IS NOT NULL AS has_password
               FROM identity.users
             """;
 
@@ -151,7 +154,13 @@ public class IdentityQueries {
                 rs.getString("status"),
                 rs.getInt("default_extra_time_pct"),
                 rs.getBoolean("default_accessibility_mode"),
-                rs.getObject("created_at", OffsetDateTime.class).toInstant());
+                rs.getObject("created_at", OffsetDateTime.class).toInstant(),
+                rs.getString("gender"),
+                rs.getString("gender_self_described"),
+                rs.getString("contact_number"),
+                rs.getString("college"),
+                rs.getBoolean("google_linked"),
+                rs.getBoolean("has_password"));
     }
 
     private static String escapeLike(String value) {

@@ -2,6 +2,8 @@ package com.examplatform.identity.web;
 
 import com.examplatform.identity.application.AccountService;
 import com.examplatform.identity.application.AuthService;
+import com.examplatform.identity.application.GoogleOAuth;
+import com.examplatform.identity.application.SignUpService;
 import com.examplatform.identity.application.UserView;
 import com.examplatform.shared.web.ApiException;
 import com.examplatform.shared.web.ErrorCodes;
@@ -9,6 +11,7 @@ import com.examplatform.shared.web.RequestOrigin;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
@@ -45,14 +48,48 @@ class AuthController {
     record ResetRequest(@NotBlank @Size(max = 254) String email) {
     }
 
+    record SignUpRequest(@NotBlank @Size(max = 200) String fullName, @NotBlank @Email @Size(max = 254) String email,
+                         @NotBlank @Size(max = 1024) String password) {
+        @Override
+        public String toString() {
+            return "SignUpRequest[email=" + email + ", redacted]";
+        }
+    }
+
+    /** Which sign-in methods the sign-in page offers. */
+    record Providers(boolean password, boolean google) {
+    }
+
     private final AuthService auth;
     private final AccountService accounts;
+    private final SignUpService signUps;
+    private final GoogleOAuth google;
     private final SessionCookies cookies;
 
-    AuthController(AuthService auth, AccountService accounts, SessionCookies cookies) {
+    AuthController(AuthService auth, AccountService accounts, SignUpService signUps, GoogleOAuth google,
+                   SessionCookies cookies) {
         this.auth = auth;
         this.accounts = accounts;
+        this.signUps = signUps;
+        this.google = google;
         this.cookies = cookies;
+    }
+
+    @GetMapping("/providers")
+    @PreAuthorize("permitAll()")
+    Providers providers() {
+        return new Providers(true, google.enabled());
+    }
+
+    /** PRD AUTH-8: creates a candidate account and signs it in (same cookies as login). */
+    @PostMapping("/signup")
+    @PreAuthorize("permitAll()")
+    @ResponseStatus(HttpStatus.CREATED)
+    UserView signUp(@Valid @RequestBody SignUpRequest request, HttpServletRequest http, HttpServletResponse response) {
+        AuthService.LoginSucceeded ok = signUps.signUp(request.fullName(), request.email(), request.password(),
+                RequestOrigin.of(http));
+        cookies.write(response, ok.tokens());
+        return ok.user();
     }
 
     /** Issues the XSRF-TOKEN cookie (the CSRF filter renders it on every response). */

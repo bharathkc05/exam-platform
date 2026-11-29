@@ -47,7 +47,8 @@ class IdentityFacadeService implements IdentityFacade, CohortFacade {
     public Optional<UserProfile> profile(UUID userId) {
         return queries.usersByIds(List.of(userId)).stream().findFirst()
                 .map(r -> new UserProfile(r.id(), r.email(), r.fullName(), r.externalId(), r.role(), r.status(),
-                        r.defaultExtraTimePct(), r.defaultAccessibilityMode(), r.createdAt()));
+                        r.defaultExtraTimePct(), r.defaultAccessibilityMode(), r.createdAt(), r.gender(),
+                        r.genderSelfDescribed(), r.contactNumber(), r.college(), r.googleLinked()));
     }
 
     @Override

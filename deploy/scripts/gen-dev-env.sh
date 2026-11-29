@@ -47,6 +47,10 @@ S3_ACCESS_KEY=exam-app
 APP_BOOTSTRAP_ADMIN_EMAIL=admin@exam.localhost
 APP_BOOTSTRAP_ADMIN_PASSWORD=$(secret)
 # LiveKit (profile "live"): the app signs join tokens with this key pair and verifies webhooks with it.
+# PRD AUTH-9: Google sign-in. Create a "Web application" OAuth client in Google Cloud Console with the redirect URI
+# https://<app domain>/api/auth/google/callback and paste its ID and secret here. Empty = no Google button.
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
 LIVEKIT_API_KEY=exam-$(openssl rand -hex 4)
 LIVEKIT_API_SECRET=$(openssl rand -hex 32)
 LIVEKIT_PUBLIC_URL=ws://localhost:7880

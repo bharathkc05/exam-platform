@@ -155,6 +155,11 @@ app:
     public-url: ${LIVEKIT_PUBLIC_URL:wss://live.exam.localhost}
     api-key: ${LIVEKIT_API_KEY:}
     api-secret: ${LIVEKIT_API_SECRET:}
+  google:
+    # PRD AUTH-9: "Sign in with Google" (OAuth client of type "Web application" in Google Cloud Console, redirect URI
+    # <public-origin>/api/auth/google/callback). Empty = the Google button is hidden.
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
   bootstrap:
     # Optional first ADMIN (created only while no ADMIN exists). Secrets come from the environment.
     admin-email: ${APP_BOOTSTRAP_ADMIN_EMAIL:}

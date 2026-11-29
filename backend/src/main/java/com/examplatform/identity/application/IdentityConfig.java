@@ -33,6 +33,10 @@ class IdentityConfig {
                 "/api/auth/logout",
                 "/api/auth/password/reset-request",
                 "/api/auth/password/reset",
-                "/api/auth/invite/accept");
+                "/api/auth/invite/accept",
+                "/api/auth/signup",
+                "/api/auth/providers",
+                "/api/auth/google/start",
+                "/api/auth/google/callback");
     }
 }
