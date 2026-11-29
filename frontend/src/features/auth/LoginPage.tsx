@@ -3,8 +3,7 @@ import { Link, Navigate, useSearchParams } from 'react-router';
 import { Alert, Button } from '@/components/ui';
 import { EyeIcon, EyeOffIcon, GoogleLogo } from '@/components/ui/icons';
 import { api, ApiError } from '@/lib/api/client';
-import { AuthLayout } from './AuthLayout';
-import { safeNext } from './redirect';
+import { AUTH_LOGIN, AUTH_SIGNUP, safeNext } from './redirect';
 import { googleSignInUrl, useLogin, useMe, useProviders, useSignUp } from './session';
 
 type Mode = 'signin' | 'signup';
@@ -49,7 +48,7 @@ function AuthPage({ mode }: { mode: Mode }) {
   const query = params.get('next') ? `?next=${encodeURIComponent(next)}` : '';
   const googleError = params.get('error');
   return (
-    <AuthLayout>
+    <>
       <h1 className="text-[1.75rem] font-bold leading-[2.6rem] tracking-tight sm:text-[2rem]">
         {mode === 'signin' ? <>Welcome back!<br />Login to your account</> : <>Join us<br />Create an ExamPlatform account</>}
       </h1>
@@ -65,11 +64,11 @@ function AuthPage({ mode }: { mode: Mode }) {
 
       <p className="mt-16 text-center text-body text-fg">
         {mode === 'signin' ? 'Don’t have an account? ' : 'Already have an account? '}
-        <Link to={mode === 'signin' ? `/signup${query}` : `/login${query}`} replace className="text-link hover:underline">
+        <Link to={mode === 'signin' ? `${AUTH_SIGNUP}${query}` : `${AUTH_LOGIN}${query}`} replace className="text-link hover:underline">
           {mode === 'signin' ? 'Sign up' : 'Log in'}
         </Link>
       </p>
-    </AuthLayout>
+    </>
   );
 }
 

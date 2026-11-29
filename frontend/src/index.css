@@ -285,3 +285,17 @@
   33% { border-radius: 70% 30% 46% 54% / 30% 39% 61% 70%; transform: translate(10%, -12%) rotate(60deg); }
   66% { border-radius: 30% 70% 70% 30% / 58% 30% 70% 42%; transform: translate(-12%, 8%) rotate(120deg); }
 }
+
+/* Sign-in / sign-up: only the form pane fades in when switching between them; the brand panel keeps animating. */
+@keyframes ep-pane-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@layer components {
+  .auth-pane { animation: ep-pane-in 0.28s ease-out both; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .auth-pane { animation: none; }
+  }
+}

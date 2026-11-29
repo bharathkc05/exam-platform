@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
+import { AuthRoute, LegacyAuthRedirect } from './AuthLayout';
 import { LoginPage, SignUpPage } from './LoginPage';
 
 function json(body: unknown, status = 200) {
@@ -12,8 +13,12 @@ function renderAt(path: string, fetcher: (url: string, init?: RequestInit) => Pr
   document.cookie = 'XSRF-TOKEN=t';
   vi.stubGlobal('fetch', vi.fn(fetcher));
   const router = createMemoryRouter([
-    { path: '/login', element: <LoginPage /> },
-    { path: '/signup', element: <SignUpPage /> },
+    {
+      path: '/auth',
+      element: <AuthRoute />,
+      children: [{ path: 'login', element: <LoginPage /> }, { path: 'signup', element: <SignUpPage /> }],
+    },
+    { path: '/login', element: <LegacyAuthRedirect to="/auth/login" /> },
     { path: '/attempts/:id/check', element: <p>Check page</p> },
     { path: '/', element: <p>Home page</p> },
   ], { initialEntries: [path] });
@@ -32,7 +37,7 @@ describe('sign in and sign up', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('AUTH-9: Google is the only social option, shown only when configured, and keeps the page to return to', async () => {
-    renderAt('/login?next=%2Fattempts%2Fa1%2Fcheck', signedOut({ google: true }));
+    renderAt('/auth/login?next=%2Fattempts%2Fa1%2Fcheck', signedOut({ google: true }));
     const google = await screen.findByRole('link', { name: 'Continue with Google' });
     expect(google.getAttribute('href')).toBe('/api/auth/google/start?next=%2Fattempts%2Fa1%2Fcheck');
     expect(screen.queryByText(/LinkedIn|GitHub/)).toBeNull();
@@ -59,8 +64,11 @@ describe('sign in and sign up', () => {
       return json({ password: true, google: false });
     });
 
+    const panel = (await screen.findByText('Welcome to')).closest('aside');
     await user.click(await screen.findByRole('link', { name: 'Sign up' }));
     expect(await screen.findByText('Create an ExamPlatform account', { exact: false })).toBeTruthy();
+    // Only the form changed: the brand panel (and its running animation) is the very same element.
+    expect(screen.getByText('Welcome to').closest('aside')).toBe(panel);
     const submit = screen.getByRole('button', { name: 'Sign up' }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
 
@@ -81,7 +89,7 @@ describe('sign in and sign up', () => {
   });
 
   it('AUTH-8: an address that already has an account is reported on the email field', async () => {
-    const user = renderAt('/signup', async (url, init) => {
+    const user = renderAt('/auth/signup', async (url, init) => {
       if (init?.method === 'POST') {
         return json({ code: 'EMAIL_TAKEN', detail: 'An account with this email already exists. Sign in instead.' }, 409);
       }

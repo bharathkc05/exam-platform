@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Navigate, Outlet, useLocation } from 'react-router';
 import { ThemeToggle } from '@/components/ui';
 
 /**
@@ -32,6 +33,7 @@ function Logo() {
  * form. Below the lg breakpoint the panel becomes a short band above the form. The panel stays dark in both themes.
  */
 export function AuthLayout({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-fg lg:flex-row">
       <aside className="relative flex min-h-[200px] shrink-0 flex-col justify-between overflow-hidden bg-[#0e0e10] px-6 py-7 text-white
@@ -49,9 +51,28 @@ export function AuthLayout({ children }: { children: ReactNode }) {
       <main className="relative flex flex-1 flex-col">
         <div className="absolute right-4 top-4"><ThemeToggle /></div>
         <div className="flex flex-1 items-start justify-center px-5 pb-12 pt-16 sm:px-10 lg:items-center lg:pt-12">
-          <div className="w-full max-w-[506px]">{children}</div>
+          {/* Keyed by the path so only the form fades in; the panel on the left is never re-mounted. */}
+          <div key={pathname} className="auth-pane w-full max-w-[506px]">{children}</div>
         </div>
       </main>
     </div>
   );
+}
+
+/**
+ * Layout route for `/auth/*`: the brand panel and its drifting shapes stay mounted while the right-hand form switches
+ * between sign-in and sign-up, so the animation continues instead of restarting.
+ */
+export function AuthRoute() {
+  return (
+    <AuthLayout>
+      <Outlet />
+    </AuthLayout>
+  );
+}
+
+/** Old addresses (`/login`, `/signup`, also used by the server's Google redirects) keep their query string. */
+export function LegacyAuthRedirect({ to }: { to: string }) {
+  const { search } = useLocation();
+  return <Navigate to={`${to}${search}`} replace />;
 }

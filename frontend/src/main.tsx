@@ -15,9 +15,10 @@ import { BanksPage } from '@/features/authoring/BanksPage';
 import { PaperEditorPage } from '@/features/authoring/PaperEditorPage';
 import { PapersPage } from '@/features/authoring/PapersPage';
 import { QuestionEditorPage } from '@/features/authoring/QuestionEditorPage';
+import { AuthRoute, LegacyAuthRedirect } from '@/features/auth/AuthLayout';
 import { LoginPage, SignUpPage } from '@/features/auth/LoginPage';
 import { ProfilePage } from '@/features/profile/ProfilePage';
-import { loginUrl } from '@/features/auth/redirect';
+import { AUTH_LOGIN, AUTH_SIGNUP, loginUrl } from '@/features/auth/redirect';
 import { useMe } from '@/features/auth/session';
 import { ExamPage } from '@/features/exam-runtime/ExamPage';
 import { CandidateDetailsPage } from '@/features/exams/details/CandidateDetailsPage';
@@ -75,8 +76,17 @@ function Home() {
 }
 
 const router = createBrowserRouter([
-  { path: '/login', element: <LoginPage /> },
-  { path: '/signup', element: <SignUpPage /> },
+  {
+    path: '/auth',
+    element: <AuthRoute />,
+    children: [
+      { index: true, element: <Navigate to={AUTH_LOGIN} replace /> },
+      { path: 'login', element: <LoginPage /> },
+      { path: 'signup', element: <SignUpPage /> },
+    ],
+  },
+  { path: '/login', element: <LegacyAuthRedirect to={AUTH_LOGIN} /> },
+  { path: '/signup', element: <LegacyAuthRedirect to={AUTH_SIGNUP} /> },
   {
     element: <RequireSignIn />,
     children: [
