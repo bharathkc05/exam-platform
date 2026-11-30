@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://examplatform.local/schemas/paper-import.schema.json",
+  "title": "ExamPlatform paper with inline questions",
+  "description": "One file for a whole paper, imported from Papers > Import JSON. Items either contain a question (same shape as in question-bank.schema.json) or reference existing content with a selection (as in question-paper.schema.json). Inline questions are published into a new bank (named by bank.name, default '<title> — questions'), then the paper is created as a DRAFT with FIXED items for them. If anything is invalid nothing is kept. The server rules of both other schemas apply.",
+  "type": "object",
+  "required": ["format", "version", "title", "sections"],
+  "additionalProperties": false,
+  "properties": {
+    "format": { "const": "examplatform.paper" },
+    "version": { "const": 1 },
+    "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "bank": {
+      "description": "The bank created for the inline questions.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": ["string", "null"], "maxLength": 2000 }
+      }
+    },
+    "sections": {
+      "type": "array", "minItems": 1, "maxItems": 10,
+      "items": {
+        "type": "object",
+        "required": ["title", "items"],
+        "additionalProperties": false,
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "instructions": { "type": ["string", "null"] },
+          "durationSeconds": { "type": ["integer", "null"], "minimum": 60, "maximum": 86400 },
+          "shuffleItems": { "type": "boolean", "default": false },
+          "items": {
+            "type": "array", "minItems": 1, "maxItems": 200,
+            "items": {
+              "type": "object",
+              "properties": {
+                "question": { "$ref": "question-bank.schema.json#/$defs/question" },
+                "selection": { "$ref": "question-paper.schema.json#/$defs/item/properties/selection" },
+                "marks": { "description": "Defaults to the inline question's defaultMarks (1 for a selection).", "type": "number", "exclusiveMinimum": 0, "maximum": 1000 },
+                "negativeMarks": { "type": "number", "minimum": 0, "default": 0 },
+                "multiPolicy": { "enum": ["ALL_OR_NOTHING", "PARTIAL", null], "default": "ALL_OR_NOTHING" },
+                "shuffleOptions": { "type": "boolean", "default": true }
+              },
+              "oneOf": [ { "required": ["question"] }, { "required": ["selection"] } ],
+              "additionalProperties": false
+            }
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "format": "examplatform.paper",
+      "version": 1,
+      "title": "Sample paper",
+      "sections": [
+        { "title": "Section 1: Basics", "instructions": "Answer all questions.", "durationSeconds": null, "shuffleItems": false,
+          "items": [
+            { "marks": 1, "question": { "stem": "Which data structure can erase from its beginning or its end in O(1) time?",
+              "difficulty": "EASY", "tags": ["ds"], "defaultMarks": 1,
+              "payload": { "kind": "MCQ", "mode": "SINGLE", "options": [
+                { "text": "vector", "correct": false }, { "text": "deque", "correct": true },
+                { "text": "stack", "correct": false }, { "text": "segment tree", "correct": false } ] } } },
+            { "marks": 1, "question": { "stem": "A binary heap is always a complete binary tree.",
+              "difficulty": "EASY", "tags": ["heap"], "defaultMarks": 1, "payload": { "kind": "TRUE_FALSE", "correct": true } } }
+          ] },
+        { "title": "Section 2: Applied", "instructions": "Wrong answers cost 0.5 marks.", "durationSeconds": 900, "shuffleItems": true,
+          "items": [
+            { "marks": 2, "negativeMarks": 0.5, "multiPolicy": "PARTIAL", "question": { "stem": "Which of these are stable sorting algorithms?",
+              "difficulty": "MEDIUM", "tags": ["sorting"], "defaultMarks": 2,
+              "payload": { "kind": "MCQ", "mode": "MULTI", "options": [
+                { "text": "Merge sort", "correct": true }, { "text": "Insertion sort", "correct": true },
+                { "text": "Quick sort", "correct": false }, { "text": "Heap sort", "correct": false } ] } } },
+            { "marks": 1, "negativeMarks": 0.5, "question": { "stem": "The time complexity of binary search is O(____).",
+              "difficulty": "EASY", "tags": ["searching"], "defaultMarks": 1,
+              "payload": { "kind": "FILL_BLANK", "blanks": [ { "accepted": ["log n", "logn", "log(n)"], "mode": "CASE_INSENSITIVE" } ] } } }
+          ] }
+      ]
+    }
+  ]
+}

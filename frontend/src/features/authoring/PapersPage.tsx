@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Link } from 'react-router';
+import { useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { GroupedList, GroupTable, groupByDay, isTodayKey } from '@/components/DateGroups';
 import { Section } from '@/components/AppShell';
-import { Alert, ConfirmDialog, LinkButton, Spinner, Tag } from '@/components/ui';
+import { Alert, Button, ConfirmDialog, LinkButton, Spinner, Tag } from '@/components/ui';
 import { examsApi } from '@/features/exams/manage/api';
-import { authoringApi, usePapers } from './api';
+import { authoringApi, downloadJson, usePapers } from './api';
+import { ImportProblem, importPaperFile, PAPER_TEMPLATE, planPaperImport, readJsonFile, type PaperPlan } from './importFiles';
 import type { Paper } from './model';
 import { ExaminerShell, PageHeading } from '@/components/WorkspaceShell';
 
@@ -25,7 +26,43 @@ export function PapersPage() {
   const papers = usePapers();
   const client = useQueryClient();
   const [pending, setPending] = useState<Pending | null>(null);
-  const [notice, setNotice] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
+  const [notice, setNotice] = useState<{ tone: 'error' | 'success'; text: string; details?: string[] } | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const navigate = useNavigate();
+  const [importing, setImporting] = useState<{ plan: PaperPlan; doc: unknown } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const pickFile = async (file: File | undefined) => {
+    if (!file) {
+      return;
+    }
+    try {
+      const doc = await readJsonFile(file);
+      setImporting({ plan: planPaperImport(doc), doc });
+    } catch (e) {
+      setNotice({ tone: 'error', text: e instanceof Error ? e.message : 'Could not read the file.' });
+    }
+  };
+
+  const runImport = async () => {
+    if (!importing || busy) {
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await importPaperFile(importing.doc);
+      void client.invalidateQueries({ queryKey: ['papers'] });
+      void client.invalidateQueries({ queryKey: ['banks'] });
+      setImporting(null);
+      navigate(`/author/papers/${result.paper.id}`);
+    } catch (e) {
+      setImporting(null);
+      setNotice({ tone: 'error', text: e instanceof Error ? e.message : 'The import failed.',
+        details: e instanceof ImportProblem ? e.details : [] });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const act = useMutation({
     mutationFn: async ({ kind, paper }: Pending) => {
@@ -82,8 +119,33 @@ export function PapersPage() {
   return (
     <ExaminerShell>
       <PageHeading title="Papers" description="Grouped by the day each paper was created. Hover a status to see what it means."
-        actions={<LinkButton to="/author/papers/new">New paper</LinkButton>} />
-      {notice ? <div className="mb-5"><Alert tone={notice.tone}>{notice.text}</Alert></div> : null}
+        actions={<>
+          <Button variant="secondary" onClick={() => downloadJson('paper-template.json', PAPER_TEMPLATE)}>Download template</Button>
+          <Button variant="secondary" onClick={() => fileInput.current?.click()}>Import JSON</Button>
+          <LinkButton to="/author/papers/new">New paper</LinkButton>
+        </>} />
+      <input ref={fileInput} type="file" accept="application/json,.json" className="hidden" aria-label="Paper file"
+        onChange={(e) => { void pickFile(e.target.files?.[0]); e.target.value = ''; }} />
+      {notice ? (
+        <div className="mb-5">
+          <Alert tone={notice.tone}>
+            {notice.text}
+            {notice.details?.length ? <ul className="mt-2 list-disc space-y-0.5 pl-5">{notice.details.slice(0, 12).map((d) => <li key={d}>{d}</li>)}</ul> : null}
+          </Alert>
+        </div>
+      ) : null}
+      {importing ? (
+        <ConfirmDialog title="Import this paper?" confirmLabel={busy ? 'Importing…' : 'Import'}
+          body={<>
+            <p><strong className="text-fg">{importing.plan.title}</strong>: {importing.plan.sectionCount} section{importing.plan.sectionCount === 1 ? '' : 's'},
+              {' '}{importing.plan.itemCount} item{importing.plan.itemCount === 1 ? '' : 's'}.</p>
+            {importing.plan.questions.length > 0 ? (
+              <p className="mt-2">Its {importing.plan.questions.length} question{importing.plan.questions.length === 1 ? '' : 's'} will be published
+                into a new bank, “{importing.plan.bankName}”, and the paper is created as a draft you can still edit.</p>
+            ) : <p className="mt-2">The paper is created as a draft from the questions it references.</p>}
+          </>}
+          onConfirm={() => void runImport()} onCancel={() => setImporting(null)} />
+      ) : null}
       {papers.isPending ? <Spinner /> : null}
       {papers.isError ? <Alert>Could not load your papers.</Alert> : null}
       {papers.data ? (

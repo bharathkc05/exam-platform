@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { useRef, useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router';
 import { GroupedList, GroupTable, groupByDay, isTodayKey, type DayGroup } from '@/components/DateGroups';
 import { Section } from '@/components/AppShell';
 import { Alert, Button, ConfirmDialog, Field, INPUT, Modal, Spinner, Tag } from '@/components/ui';
 import { useMe } from '@/features/auth/session';
 import { ApiError } from '@/lib/api/client';
-import { authoringApi, useBanks, useCreateBank } from './api';
+import { authoringApi, downloadJson, useBanks, useCreateBank } from './api';
+import { asBankDocument, BANK_TEMPLATE, ImportProblem, importBankFile, readJsonFile } from './importFiles';
 import type { Bank } from './model';
 import { ExaminerShell, PageHeading } from '@/components/WorkspaceShell';
 
@@ -24,7 +25,44 @@ export function BanksPage() {
   const [creating, setCreating] = useState(false);
   const [filter, setFilter] = useState('');
   const [pending, setPending] = useState<Pending | null>(null);
-  const [notice, setNotice] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
+  const [notice, setNotice] = useState<{ tone: 'error' | 'success'; text: string; details?: string[] } | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const navigate = useNavigate();
+  const [importing, setImporting] = useState<{ name: string; count: number; doc: unknown } | null>(null);
+  const [publishImport, setPublishImport] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  const pickFile = async (file: File | undefined) => {
+    if (!file) {
+      return;
+    }
+    try {
+      const doc = await readJsonFile(file);
+      const parsed = asBankDocument(doc);
+      setImporting({ name: parsed.name, count: parsed.count, doc });
+    } catch (e) {
+      setNotice({ tone: 'error', text: e instanceof Error ? e.message : 'Could not read the file.' });
+    }
+  };
+
+  const runImport = async () => {
+    if (!importing || busy) {
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await importBankFile(importing.doc, publishImport);
+      void client.invalidateQueries({ queryKey: ['banks'] });
+      setImporting(null);
+      navigate(`/author/banks/${result.bankId}`);
+    } catch (e) {
+      setImporting(null);
+      setNotice({ tone: 'error', text: e instanceof Error ? e.message : 'The import failed.',
+        details: e instanceof ImportProblem ? e.details : [] });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const act = useMutation({
     mutationFn: ({ kind, bank }: Pending) => kind === 'archive' ? authoringApi.archiveBank(bank.id)
@@ -72,11 +110,35 @@ export function BanksPage() {
   return (
     <ExaminerShell>
       <PageHeading title="Question library" description="Banks are grouped by the day they were created. Archived banks are hidden from the paper editor."
-        actions={<Button onClick={() => setCreating(true)}>New bank</Button>} />
+        actions={<>
+          <Button variant="secondary" onClick={() => downloadJson('bank-template.json', BANK_TEMPLATE)}>Download template</Button>
+          <Button variant="secondary" onClick={() => fileInput.current?.click()}>Import JSON</Button>
+          <Button onClick={() => setCreating(true)}>New bank</Button>
+        </>} />
+      <input ref={fileInput} type="file" accept="application/json,.json" className="hidden" aria-label="Bank file"
+        onChange={(e) => { void pickFile(e.target.files?.[0]); e.target.value = ''; }} />
       <div className="mb-6 max-w-sm">
         <input className={INPUT} placeholder="Search banks" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Search banks" />
       </div>
-      {notice ? <div className="mb-5"><Alert tone={notice.tone}>{notice.text}</Alert></div> : null}
+      {notice ? (
+        <div className="mb-5">
+          <Alert tone={notice.tone}>
+            {notice.text}
+            {notice.details?.length ? <ul className="mt-2 list-disc space-y-0.5 pl-5">{notice.details.slice(0, 12).map((d) => <li key={d}>{d}</li>)}</ul> : null}
+          </Alert>
+        </div>
+      ) : null}
+      {importing ? (
+        <ConfirmDialog title="Import a question bank?" confirmLabel={busy ? 'Importing…' : 'Import'}
+          body={<>A new bank “{importing.name}” is created with {importing.count} question{importing.count === 1 ? '' : 's'}.
+            If any question is invalid, nothing is imported and the problems are listed.</>}
+          onConfirm={() => void runImport()} onCancel={() => setImporting(null)}>
+          <label className="mt-4 flex items-center gap-2 text-note text-fg">
+            <input type="checkbox" className="h-4 w-4 accent-accent" checked={publishImport} onChange={(e) => setPublishImport(e.target.checked)} />
+            Publish the questions (papers can only use published questions)
+          </label>
+        </ConfirmDialog>
+      ) : null}
       {banks.isPending ? <Spinner /> : null}
       {banks.isError ? <Alert>Could not load the question banks.</Alert> : null}
       {banks.data ? (
