@@ -11,7 +11,7 @@ export { PageHeading };
 /** Underlined tab strip for sub-pages (e.g. an exam's Overview / Candidates / Results), green like the top bar. */
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string }[]; value: T; onChange: (id: T) => void }) {
   return (
-    <div role="tablist" className="mb-8 flex gap-1 overflow-x-auto border-b border-line">
+    <div role="tablist" className="mb-8 flex flex-wrap gap-1 border-b border-line">
       {tabs.map((tab) => (
         <button key={tab.id} type="button" role="tab" aria-selected={tab.id === value} onClick={() => onChange(tab.id)}
           className={`-mb-px shrink-0 border-b-[3px] px-4 py-2.5 text-note transition-colors ${tab.id === value

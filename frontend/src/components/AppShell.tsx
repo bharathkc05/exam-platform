@@ -59,7 +59,7 @@ export function TopBar() {
     <header className="sticky top-0 z-30 flex h-[62px] shrink-0 items-center gap-4 border-b border-white/10 bg-[#141416] px-4 text-white sm:gap-6 sm:px-12">
       <Link to="/" aria-label="ExamPlatform home" className="shrink-0"><Wordmark onDark /></Link>
       <span aria-hidden className="hidden h-5 w-px bg-white/30 sm:block" />
-      <nav aria-label="Sections" className="-mb-px flex h-full min-w-0 items-stretch overflow-x-auto">
+      <nav aria-label="Sections" className="flex h-full min-w-0 items-stretch overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {tabs.map((tab) => (
           <NavLink key={tab.to} to={tab.to} end={tab.end}
             className={({ isActive }) => `flex shrink-0 items-center border-b-[3px] px-3 text-note transition-colors sm:px-6
