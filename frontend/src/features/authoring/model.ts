@@ -15,6 +15,8 @@ export interface Bank {
   description: string | null;
   ownerId: string;
   createdAt: string;
+  /** PRD QB-8: set when archived (hidden from the library and pickers). */
+  archivedAt?: string | null;
 }
 
 export type Payload =
@@ -102,6 +104,8 @@ export interface Paper {
   itemCount: number;
   totalMarks: number;
   createdAt: string;
+  /** PRD PAP-5: set when archived (hidden from the list and the exam form). */
+  archivedAt?: string | null;
   sections: (PaperSectionInput & { id: string; ordinal: number; items: (PaperItemInput & { id: string; ordinal: number })[] })[];
 }
 

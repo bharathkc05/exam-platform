@@ -48,7 +48,13 @@ export const authoringApi = {
   importBank: (id: string, document: unknown, publish: boolean) =>
     api<{ imported: number; published: boolean; questionIds: string[] }>(`/api/banks/${id}/import?publish=${publish}`,
       { method: 'POST', body: document }),
+  archiveBank: (id: string) => api<Bank>(`/api/banks/${id}/archive`, { method: 'POST' }),
+  restoreBank: (id: string) => api<Bank>(`/api/banks/${id}/restore`, { method: 'POST' }),
+  deleteBank: (id: string) => api<undefined>(`/api/banks/${id}`, { method: 'DELETE' }),
   papers: () => api<Paper[]>('/api/papers'),
+  archivePaper: (id: string) => api<Paper>(`/api/papers/${id}/archive`, { method: 'POST' }),
+  restorePaper: (id: string) => api<Paper>(`/api/papers/${id}/restore`, { method: 'POST' }),
+  deletePaper: (id: string) => api<undefined>(`/api/papers/${id}`, { method: 'DELETE' }),
   paper: (id: string) => api<Paper>(`/api/papers/${id}`),
   createPaper: (input: PaperInput) => api<Paper>('/api/papers', { method: 'POST', body: input }),
   updatePaper: (id: string, input: PaperInput) => api<Paper>(`/api/papers/${id}`, { method: 'PUT', body: input }),

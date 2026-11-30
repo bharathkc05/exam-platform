@@ -219,3 +219,14 @@ export const STATUS_LABEL: Record<ExamStatus, string> = {
   ARCHIVED: 'Archived',
   CANCELLED: 'Cancelled',
 };
+
+/** What each status means and what happens next (PRD §7.2), shown as the status tooltip and the "Next" column. */
+export const STATUS_HELP: Record<ExamStatus, { meaning: string; next: string }> = {
+  DRAFT: { meaning: 'Being set up; everything can still change.', next: 'Publish it when it is ready' },
+  SCHEDULED: { meaning: 'Published: the paper is frozen and candidates can see it.', next: 'Opens automatically at the start time' },
+  OPEN: { meaning: 'The entry window has started; candidates are taking it.', next: 'Closes by itself once every attempt has ended' },
+  CLOSED: { meaning: 'Everyone is done and scores are calculated, but candidates cannot see results yet.', next: 'Release results' },
+  RESULTS_RELEASED: { meaning: 'Candidates can see their results.', next: 'Archive it when you no longer need it' },
+  ARCHIVED: { meaning: 'Read-only, kept for records.', next: '—' },
+  CANCELLED: { meaning: 'Called off before it started; candidates were told.', next: '—' },
+};

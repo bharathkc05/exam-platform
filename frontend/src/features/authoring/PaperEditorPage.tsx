@@ -280,7 +280,8 @@ function QuestionPicker({ onPick, onClose }: { onPick: (q: QuestionSummary) => v
   const [bankId, setBankId] = useState('');
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
-  const effectiveBank = bankId || banks.data?.[0]?.id || '';
+  const activeBanks = (banks.data ?? []).filter((b) => !b.archivedAt);
+  const effectiveBank = bankId || activeBanks[0]?.id || '';
   const questions = useQuery({
     queryKey: ['banks', effectiveBank, 'questions', 'picker', q],
     queryFn: () => authoringApi.questions(effectiveBank, { status: 'PUBLISHED', currentOnly: true, q: q || undefined }),
@@ -290,7 +291,7 @@ function QuestionPicker({ onPick, onClose }: { onPick: (q: QuestionSummary) => v
     <Modal title="Add a question" onClose={onClose} wide>
       <form className="mb-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); setQ(search.trim()); }}>
         <select className={`${FILTER} w-56`} aria-label="Bank" value={effectiveBank} onChange={(e) => setBankId(e.target.value)}>
-          {(banks.data ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          {activeBanks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
         </select>
         <input className={INPUT} placeholder="Search published questions" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search" />
         <Button type="submit" variant="secondary">Search</Button>
@@ -320,7 +321,8 @@ function PoolDialog({ onAdd, onClose }: { onAdd: (selection: Extract<PaperItemIn
   const [tags, setTags] = useState('');
   const [difficulty, setDifficulty] = useState<Difficulty | ''>('');
   const [count, setCount] = useState(1);
-  const effectiveBank = bankId || banks.data?.[0]?.id || '';
+  const activeBanks = (banks.data ?? []).filter((b) => !b.archivedAt);
+  const effectiveBank = bankId || activeBanks[0]?.id || '';
   return (
     <Modal title="Add a random pool" onClose={onClose}
       actions={<>
@@ -333,7 +335,7 @@ function PoolDialog({ onAdd, onClose }: { onAdd: (selection: Extract<PaperItemIn
       <div className="space-y-4">
         <Field label="Bank">
           <select className={INPUT} value={effectiveBank} onChange={(e) => setBankId(e.target.value)}>
-            {(banks.data ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            {activeBanks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
         </Field>
         <Field label="Required tags" hint="Questions must have all of these; empty for any">

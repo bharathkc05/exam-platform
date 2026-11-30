@@ -1,44 +1,107 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { Alert, Button, Field, INPUT, Modal, Spinner, Table, Tag } from '@/components/ui';
+import { GroupedList, GroupTable, groupByDay, isTodayKey, type DayGroup } from '@/components/DateGroups';
+import { Section } from '@/components/AppShell';
+import { Alert, Button, ConfirmDialog, Field, INPUT, Modal, Spinner, Tag } from '@/components/ui';
 import { useMe } from '@/features/auth/session';
 import { ApiError } from '@/lib/api/client';
-import { useBanks, useCreateBank } from './api';
+import { authoringApi, useBanks, useCreateBank } from './api';
+import type { Bank } from './model';
 import { ExaminerShell, PageHeading } from '@/components/WorkspaceShell';
 
-/** PRD QB-1: the shared question library. Every examiner can browse every bank; owners change their own. */
+type Pending = { kind: 'archive' | 'restore' | 'delete'; bank: Bank };
+
+/**
+ * PRD QB-1, QB-8: the shared question library, grouped by the day each bank was created (today open, earlier days
+ * collapsed, archived banks last). Owners can archive, restore and delete their banks; delete only works while no
+ * paper uses the bank's questions.
+ */
 export function BanksPage() {
   const banks = useBanks();
   const me = useMe();
+  const client = useQueryClient();
   const [creating, setCreating] = useState(false);
   const [filter, setFilter] = useState('');
-  const visible = (banks.data ?? []).filter((b) => b.name.toLowerCase().includes(filter.trim().toLowerCase()));
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [notice, setNotice] = useState<{ tone: 'error' | 'success'; text: string } | null>(null);
+
+  const act = useMutation({
+    mutationFn: ({ kind, bank }: Pending) => kind === 'archive' ? authoringApi.archiveBank(bank.id)
+      : kind === 'restore' ? authoringApi.restoreBank(bank.id) : authoringApi.deleteBank(bank.id),
+    onSuccess: (_r, { kind, bank }) => {
+      setNotice({ tone: 'success', text: `“${bank.name}” ${kind === 'archive' ? 'archived' : kind === 'restore' ? 'restored' : 'deleted'}.` });
+      void client.invalidateQueries({ queryKey: ['banks'] });
+    },
+    onError: (e) => setNotice({ tone: 'error', text: e instanceof ApiError ? e.message : 'The action failed. Try again.' }),
+    onSettled: () => setPending(null),
+  });
+
+  const search = filter.trim().toLowerCase();
+  const visible = (banks.data ?? []).filter((b) => b.name.toLowerCase().includes(search));
+  const groups: DayGroup<Bank>[] = groupByDay(visible.filter((b) => !b.archivedAt), (b) => b.createdAt);
+  const archived = visible.filter((b) => b.archivedAt);
+
+  const table = (items: Bank[]) => (
+    <GroupTable head={['Bank', 'Description', 'Owner', 'Actions']}>
+      {items.map((bank) => {
+        const mine = bank.ownerId === me.data?.id;
+        return (
+          <tr key={bank.id} className="hover:bg-fg/5">
+            <td className="px-[18px] py-3 font-semibold">
+              <Link to={`/author/banks/${bank.id}`} className="text-accent-text hover:underline">{bank.name}</Link>
+            </td>
+            <td className="max-w-md truncate px-[18px] py-3 text-fg-muted">{bank.description ?? '—'}</td>
+            <td className="px-[18px] py-3">{mine ? <Tag tone="green">You</Tag> : <Tag>Shared</Tag>}</td>
+            <td className="px-[18px] py-3">
+              {mine ? (
+                <span className="flex gap-4 text-caption">
+                  {bank.archivedAt
+                    ? <button type="button" className="text-link hover:underline" onClick={() => setPending({ kind: 'restore', bank })}>Restore</button>
+                    : <button type="button" className="text-link hover:underline" onClick={() => setPending({ kind: 'archive', bank })}>Archive</button>}
+                  <button type="button" className="text-danger hover:underline" onClick={() => setPending({ kind: 'delete', bank })}>Delete</button>
+                </span>
+              ) : <span className="text-caption text-fg-subtle">Owner only</span>}
+            </td>
+          </tr>
+        );
+      })}
+    </GroupTable>
+  );
 
   return (
     <ExaminerShell>
-      <PageHeading title="Question library" actions={<Button onClick={() => setCreating(true)}>New bank</Button>} />
-      <div className="mb-4 max-w-sm">
-        <input className={INPUT} placeholder="Search banks" value={filter} onChange={(e) => setFilter(e.target.value)}
-          aria-label="Search banks" />
+      <PageHeading title="Question library" description="Banks are grouped by the day they were created. Archived banks are hidden from the paper editor."
+        actions={<Button onClick={() => setCreating(true)}>New bank</Button>} />
+      <div className="mb-6 max-w-sm">
+        <input className={INPUT} placeholder="Search banks" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Search banks" />
       </div>
+      {notice ? <div className="mb-5"><Alert tone={notice.tone}>{notice.text}</Alert></div> : null}
       {banks.isPending ? <Spinner /> : null}
       {banks.isError ? <Alert>Could not load the question banks.</Alert> : null}
-      {banks.data && visible.length === 0 ? <Alert tone="info">No banks yet. Create one to start writing questions.</Alert> : null}
-      {visible.length > 0 ? (
-        <Table head={['Bank', 'Description', 'Owner', 'Created']}>
-          {visible.map((bank) => (
-            <tr key={bank.id} className="hover:bg-fg/5">
-              <td className="px-4 py-3 font-semibold">
-                <Link to={`/author/banks/${bank.id}`} className="text-accent-text hover:underline">{bank.name}</Link>
-              </td>
-              <td className="max-w-md truncate px-4 py-3 text-fg-muted">{bank.description ?? '—'}</td>
-              <td className="px-4 py-3">{bank.ownerId === me.data?.id ? <Tag tone="green">You</Tag> : <Tag>Shared</Tag>}</td>
-              <td className="px-4 py-3 text-fg-muted">{new Date(bank.createdAt).toLocaleDateString()}</td>
-            </tr>
-          ))}
-        </Table>
+      {banks.data ? (
+        <GroupedList groups={groups} render={table} openByDefault={(g) => Boolean(search) || isTodayKey(g.key) || g === groups[0]}
+          empty={<Alert tone="info">{search ? 'No bank matches your search.' : 'No banks yet. Create one to start writing questions.'}</Alert>} />
+      ) : null}
+      {archived.length > 0 ? (
+        <Section title="Archived" description="Hidden from new papers. Papers that already use them keep working.">
+          <GroupedList groups={[{ key: 'archived', label: 'Archived banks', items: archived }]} render={table}
+            openByDefault={() => Boolean(search)} />
+        </Section>
       ) : null}
       {creating ? <CreateBankDialog onClose={() => setCreating(false)} /> : null}
+      {pending ? (
+        <ConfirmDialog
+          title={pending.kind === 'delete' ? 'Delete this bank?' : pending.kind === 'archive' ? 'Archive this bank?' : 'Restore this bank?'}
+          body={pending.kind === 'delete'
+            ? <>“{pending.bank.name}” and all its questions will be permanently deleted. This only works if no paper uses them.</>
+            : pending.kind === 'archive'
+              ? <>“{pending.bank.name}” will be hidden from the library and the paper editor. Papers that use it are not affected.</>
+              : <>“{pending.bank.name}” will appear in the library and the paper editor again.</>}
+          confirmLabel={pending.kind === 'delete' ? 'Delete permanently' : pending.kind === 'archive' ? 'Archive' : 'Restore'}
+          danger={pending.kind === 'delete'}
+          onConfirm={() => act.mutate(pending)} onCancel={() => setPending(null)} />
+      ) : null}
     </ExaminerShell>
   );
 }

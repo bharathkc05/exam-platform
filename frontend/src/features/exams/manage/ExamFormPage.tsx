@@ -119,7 +119,7 @@ function Form({ exam }: { exam: ExamView | null }) {
             <Field label="Paper" hint="Your papers; the paper freezes when the exam is published">
               <select className={INPUT} value={input.paperId} onChange={(e) => set({ paperId: e.target.value })}>
                 <option value="">Choose a paper</option>
-                {(papers.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.title} ({p.itemCount} questions, {p.totalMarks} marks)</option>)}
+                {(papers.data ?? []).filter((p) => !p.archivedAt || p.id === input.paperId).map((p) => <option key={p.id} value={p.id}>{p.title} ({p.itemCount} questions, {p.totalMarks} marks)</option>)}
               </select>
             </Field>
           </div>
