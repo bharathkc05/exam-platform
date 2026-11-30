@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://examplatform.local/schemas/question-paper.schema.json",
+  "title": "ExamPlatform question paper",
+  "description": "A paper: 1-10 ordered sections, each with its items, as sent to POST /api/papers (create) and PUT /api/papers/{id} (replace, drafts only) (PRD PAP-1..PAP-4). Items point at questions that already exist in the library: a FIXED item names one published question; a POOL item draws N random questions per candidate from a bank. Rules the schema cannot express are checked by the server: negativeMarks <= marks, at most 500 questions per attempt (POOL counts included), every FIXED question PUBLISHED, every pool large enough, and no question twice in one attempt.",
+  "type": "object",
+  "required": ["title", "sections"],
+  "additionalProperties": false,
+  "properties": {
+    "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "sections": {
+      "description": "Sections run in order; leaving a section locks it.",
+      "type": "array", "minItems": 1, "maxItems": 10,
+      "items": { "$ref": "#/$defs/section" }
+    }
+  },
+  "$defs": {
+    "section": {
+      "type": "object",
+      "required": ["title", "shuffleItems", "items"],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "instructions": { "description": "Shown above the section's questions.", "type": ["string", "null"] },
+        "durationSeconds": {
+          "description": "Optional section time limit (60 s to 24 h); null = shares the exam's time.",
+          "type": ["integer", "null"], "minimum": 60, "maximum": 86400
+        },
+        "shuffleItems": { "description": "Shuffle question order per candidate within the section.", "type": "boolean" },
+        "items": { "type": "array", "minItems": 1, "maxItems": 200, "items": { "$ref": "#/$defs/item" } }
+      }
+    },
+    "item": {
+      "type": "object",
+      "required": ["selection", "marks"],
+      "additionalProperties": false,
+      "properties": {
+        "selection": { "oneOf": [ { "$ref": "#/$defs/fixed" }, { "$ref": "#/$defs/pool" } ] },
+        "marks": { "description": "Marks for a correct answer (each question of a pool).", "type": "number", "exclusiveMinimum": 0, "maximum": 1000 },
+        "negativeMarks": { "description": "Deducted for a wrong answer; never for an unanswered one. Must be <= marks.", "type": "number", "minimum": 0, "default": 0 },
+        "multiPolicy": {
+          "description": "Only for MCQ_MULTI questions. ALL_OR_NOTHING: full marks only for the exact correct set. PARTIAL: marks x correctSelected / totalCorrect, zero if any wrong option is picked.",
+          "enum": ["ALL_OR_NOTHING", "PARTIAL", null], "default": "ALL_OR_NOTHING"
+        },
+        "shuffleOptions": { "description": "Shuffle MCQ options per candidate (never for TRUE_FALSE).", "type": ["boolean", "null"], "default": true }
+      }
+    },
+    "fixed": {
+      "title": "One specific published question",
+      "type": "object",
+      "required": ["kind", "questionId"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "const": "FIXED" },
+        "questionId": { "description": "ID of a PUBLISHED question version (from the bank page or the import result).", "type": "string", "format": "uuid" }
+      }
+    },
+    "pool": {
+      "title": "N random questions per candidate from a bank",
+      "type": "object",
+      "required": ["kind", "bankId", "count"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "const": "POOL" },
+        "bankId": { "type": "string", "format": "uuid" },
+        "tagsAll": { "description": "A question must carry every one of these tags; empty = any.", "type": "array", "items": { "type": "string" }, "default": [] },
+        "difficulty": { "enum": ["EASY", "MEDIUM", "HARD", null], "default": null },
+        "count": { "description": "Questions drawn per candidate.", "type": "integer", "minimum": 1, "maximum": 100 }
+      }
+    }
+  },
+  "examples": [
+    {
+      "title": "Fresher Hiring Test",
+      "sections": [
+        {
+          "title": "Aptitude",
+          "instructions": "Answer all questions. Wrong answers cost 0.25 marks.",
+          "durationSeconds": 1200,
+          "shuffleItems": true,
+          "items": [
+            { "selection": { "kind": "POOL", "bankId": "01a2a000-0000-7000-8000-000000000001", "tagsAll": ["aptitude"], "difficulty": "EASY", "count": 10 },
+              "marks": 1, "negativeMarks": 0.25 },
+            { "selection": { "kind": "POOL", "bankId": "01a2a000-0000-7000-8000-000000000001", "tagsAll": ["aptitude"], "difficulty": "HARD", "count": 5 },
+              "marks": 2, "negativeMarks": 0.5 }
+          ]
+        },
+        {
+          "title": "Data Structures",
+          "instructions": null,
+          "durationSeconds": null,
+          "shuffleItems": false,
+          "items": [
+            { "selection": { "kind": "FIXED", "questionId": "01a2a000-0000-7000-8000-0000000000a1" }, "marks": 2 },
+            { "selection": { "kind": "FIXED", "questionId": "01a2a000-0000-7000-8000-0000000000a2" }, "marks": 4, "multiPolicy": "PARTIAL" },
+            { "selection": { "kind": "FIXED", "questionId": "01a2a000-0000-7000-8000-0000000000a3" }, "marks": 1, "shuffleOptions": false },
+            { "selection": { "kind": "FIXED", "questionId": "01a2a000-0000-7000-8000-0000000000a4" }, "marks": 2 }
+          ]
+        }
+      ]
+    }
+  ]
+}
