@@ -20,6 +20,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -83,6 +84,24 @@ class BankController {
     QuestionView createQuestion(@AuthenticationPrincipal CurrentUser actor, @PathVariable UUID bankId,
                                 @RequestBody @NotNull QuestionInput input) {
         return questions.createDraft(actor, bankId, input);
+    }
+
+    /** PRD QB-8: hide from the library and the paper editor (owner only). */
+    @PostMapping("/{bankId}/archive")
+    BankService.BankView archive(@AuthenticationPrincipal CurrentUser actor, @PathVariable UUID bankId, HttpServletRequest http) {
+        return banks.archive(actor, bankId, RequestOrigin.of(http));
+    }
+
+    @PostMapping("/{bankId}/restore")
+    BankService.BankView restore(@AuthenticationPrincipal CurrentUser actor, @PathVariable UUID bankId, HttpServletRequest http) {
+        return banks.restore(actor, bankId, RequestOrigin.of(http));
+    }
+
+    /** PRD QB-8: permanent, only while no paper uses the bank's questions (409 BANK_IN_USE otherwise). */
+    @DeleteMapping("/{bankId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(@AuthenticationPrincipal CurrentUser actor, @PathVariable UUID bankId, HttpServletRequest http) {
+        banks.delete(actor, bankId, RequestOrigin.of(http));
     }
 
     @GetMapping("/{bankId}/export")

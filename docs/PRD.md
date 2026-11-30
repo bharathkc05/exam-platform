@@ -140,6 +140,7 @@ Requirement IDs are stable. Each is tagged with its phase. "MUST" is mandatory f
   - Questions can be ARCHIVED (hidden from new papers), never deleted if referenced.
 - **QB-5** Import/export of banks as JSON. The polymorphic payload is discriminated by `type`, and every imported item runs through its QuestionValidator.
 - **QB-6** Answer keys and hidden tests are never sent to any STUDENT-facing endpoint. This is enforced by separate read models, not by field filtering.
+- **QB-8 Archive and delete banks (agreed 2026-11-30)**: the bank's owner can archive a bank (hidden from the library list and the paper editor's pickers; papers and exams that use it are unaffected) and restore it. The owner can delete a bank permanently, with all its questions, only while no paper uses any of them (FIXED item, POOL drawing from the bank, frozen pool member or grading override); otherwise the delete is refused with `BANK_IN_USE`, naming the papers. The database enforces the same rule for published questions (invariant 5 still forbids changing them).
 - **QB-7** Preview: an examiner can preview any version exactly as a candidate would see it, including the shuffle and the spotlight if enabled.
 
 ### 5.4 Exam Papers & Exams (P1)
@@ -155,6 +156,8 @@ Requirement IDs are stable. Each is tagged with its phase. "MUST" is mandatory f
   - marks (>0) and negativeMarks (≥0, ≤ marks).
   - For MCQ_MULTI, a policy: ALL_OR_NOTHING, or PARTIAL (marks × correctSelected/totalCorrect, zero if any incorrect option is selected).
   - Unanswered items always score 0, never negative.
+- **PAP-5 Archive and delete papers (agreed 2026-11-30)**: the owner can archive a paper (hidden from the paper list and the exam form) and restore it. Only a DRAFT paper can be deleted; a FROZEN paper belongs to a published exam and is refused with `PAPER_FROZEN`. The UI also refuses to delete a draft paper that a draft exam still points at.
+- **Lists by date (agreed 2026-11-30)**: the library and papers are grouped by the day they were created, exams by the day they open. Today's items (and any exam still OPEN) are shown first and expanded; every other day is a collapsed group; archived items come last. Exam statuses carry an explanation and the next step.
 - **PAP-4** shuffleOptions per PaperItem (default true for MCQ). TRUE_FALSE is never shuffled.
 - **EXM-1 Exam fields**:
   - paper, title, instructions, cohorts and/or individual candidates.

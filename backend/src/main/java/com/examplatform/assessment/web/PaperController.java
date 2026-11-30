@@ -8,9 +8,12 @@ import com.examplatform.shared.security.CurrentUser;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.UUID;
+import com.examplatform.shared.web.RequestOrigin;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -52,6 +55,24 @@ class PaperController {
     PaperView update(@AuthenticationPrincipal CurrentUser actor, @PathVariable UUID id,
                      @RequestBody @NotNull PaperInput input) {
         return papers.update(actor, id, input);
+    }
+
+    /** PRD PAP-5: hide from the list and the exam form. */
+    @PostMapping("/{id}/archive")
+    PaperView archive(@AuthenticationPrincipal CurrentUser actor, @PathVariable UUID id, HttpServletRequest http) {
+        return papers.archive(actor, id, RequestOrigin.of(http));
+    }
+
+    @PostMapping("/{id}/restore")
+    PaperView restore(@AuthenticationPrincipal CurrentUser actor, @PathVariable UUID id, HttpServletRequest http) {
+        return papers.restore(actor, id, RequestOrigin.of(http));
+    }
+
+    /** PRD PAP-5: permanent, DRAFT papers only (409 PAPER_FROZEN for a paper a published exam uses). */
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(@AuthenticationPrincipal CurrentUser actor, @PathVariable UUID id, HttpServletRequest http) {
+        papers.delete(actor, id, RequestOrigin.of(http));
     }
 
     /** Pool sufficiency and reference report (PRD PAP-2, EXM-4). */

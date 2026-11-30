@@ -17,6 +17,12 @@ class AssessmentAudit {
     static final String QUESTION_ARCHIVED = "QUESTION_ARCHIVED";
     static final String QUESTIONS_IMPORTED = "QUESTIONS_IMPORTED";
     static final String PAPER_FROZEN = "PAPER_FROZEN";
+    static final String BANK_ARCHIVED = "BANK_ARCHIVED";
+    static final String BANK_RESTORED = "BANK_RESTORED";
+    static final String BANK_DELETED = "BANK_DELETED";
+    static final String PAPER_ARCHIVED = "PAPER_ARCHIVED";
+    static final String PAPER_RESTORED = "PAPER_RESTORED";
+    static final String PAPER_DELETED = "PAPER_DELETED";
 
     static final String BANK = "QuestionBank";
     static final String QUESTION = "Question";

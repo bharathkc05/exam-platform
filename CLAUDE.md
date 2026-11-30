@@ -86,7 +86,7 @@ These protect fairness, security and the PRD's guarantees. Never weaken one to m
 **State and data**
 
 4. Attempt state changes go only through `ExamAttempt` methods and `AttemptTransitions`, with `@Version`. No direct `status` updates in SQL or repositories.
-5. Published questions are immutable. Edits create a new version. Never bypass the DB trigger.
+5. Published questions are immutable. Edits create a new version. Never bypass the DB trigger (since V15 it allows deleting a published version only when no paper refers to it, PRD QB-8).
 
 **Proctoring**
 

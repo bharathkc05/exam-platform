@@ -38,6 +38,17 @@ docker compose -f docker-compose.yml -f deploy/compose.loadtest.yml run --rm k6 
 
 k6 exits non-zero if any threshold fails. Each scenario needs a fresh seed, because an attempt can only be started once.
 
+## Removing load-test data
+
+`cleanup.sql` deletes everything the seed created (load exams, papers, banks, LT-* cohorts, load.* and ui.* accounts). Back up first and run it inside the container (piping a dump through Git Bash on Windows corrupts it):
+
+```bash
+docker compose exec -T postgres sh -c 'pg_dump -U exam_owner -Fc exam > /tmp/before.dump'
+docker compose cp postgres:/tmp/before.dump backups/before-cleanup.dump
+docker compose cp load-tests/cleanup.sql postgres:/tmp/cleanup.sql
+MSYS_NO_PATHCONV=1 docker compose exec -T postgres psql -U exam_owner -d exam -v ON_ERROR_STOP=1 -f /tmp/cleanup.sql
+```
+
 ## 4. Chaos drill (F7, F8, outbox)
 
 Seed again, then run the steady scenario with `CHAOS=1` and the drill in a second terminal:

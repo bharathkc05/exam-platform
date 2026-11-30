@@ -9,9 +9,11 @@ import com.examplatform.shared.ids.UuidV7;
 import com.examplatform.shared.security.CurrentUser;
 import com.examplatform.shared.web.ApiException;
 import com.examplatform.shared.web.ErrorCodes;
+import com.examplatform.shared.web.RequestOrigin;
 import com.examplatform.shared.web.ValidationFailedException;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,14 +27,49 @@ public class PaperService {
 
     private final PaperRepository papers;
     private final PaperInspector inspector;
+    private final AssessmentAudit audit;
     private final UuidV7 ids;
     private final Clock clock;
 
-    PaperService(PaperRepository papers, PaperInspector inspector, UuidV7 ids, Clock clock) {
+    PaperService(PaperRepository papers, PaperInspector inspector, AssessmentAudit audit, UuidV7 ids, Clock clock) {
         this.papers = papers;
         this.inspector = inspector;
+        this.audit = audit;
         this.ids = ids;
         this.clock = clock;
+    }
+
+    /** PRD PAP-5: hides the paper from the list and the exam form; exams that use it are unaffected. */
+    @Transactional
+    public PaperView archive(CurrentUser actor, UUID paperId, RequestOrigin origin) {
+        ExamPaper paper = requireOwned(paperId, actor);
+        paper.archive(clock.instant());
+        audit.byUser(actor, AssessmentAudit.PAPER_ARCHIVED, AssessmentAudit.PAPER, paper.id(), origin, Map.of());
+        return AssessmentMapping.toView(paper);
+    }
+
+    @Transactional
+    public PaperView restore(CurrentUser actor, UUID paperId, RequestOrigin origin) {
+        ExamPaper paper = requireOwned(paperId, actor);
+        paper.restore();
+        audit.byUser(actor, AssessmentAudit.PAPER_RESTORED, AssessmentAudit.PAPER, paper.id(), origin, Map.of());
+        return AssessmentMapping.toView(paper);
+    }
+
+    /**
+     * PRD PAP-5: permanently deletes a DRAFT paper. A frozen paper belongs to a published exam and is never deleted;
+     * a draft exam that still points at a deleted draft paper cannot be published until another paper is chosen.
+     */
+    @Transactional
+    public void delete(CurrentUser actor, UUID paperId, RequestOrigin origin) {
+        ExamPaper paper = requireOwned(paperId, actor);
+        if (paper.isFrozen()) {
+            throw ApiException.conflict(ErrorCodes.PAPER_FROZEN,
+                    "This paper is used by a published exam, so it cannot be deleted. Archive it instead to hide it.",
+                    paper.status().name());
+        }
+        papers.delete(paper);
+        audit.byUser(actor, AssessmentAudit.PAPER_DELETED, AssessmentAudit.PAPER, paperId, origin, Map.of("title", paper.title()));
     }
 
     @Transactional

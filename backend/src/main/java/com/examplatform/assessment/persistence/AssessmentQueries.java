@@ -180,4 +180,35 @@ public class AssessmentQueries {
             array.free();
         }
     }
+
+    /**
+     * PRD QB-8: titles of the papers that use a question of this bank (FIXED item, POOL drawing from it, or a frozen
+     * pool member), plus grading overrides on its questions. Empty means the bank can be deleted.
+     */
+    public List<String> papersUsingBank(UUID bankId) {
+        return jdbc.sql("""
+                        SELECT DISTINCT p.title
+                          FROM assessment.papers p
+                          JOIN assessment.paper_sections s ON s.paper_id = p.id
+                          JOIN assessment.paper_items i ON i.section_id = s.id
+                         WHERE i.selection->>'bankId' = :bank
+                            OR i.selection->>'questionId' IN (SELECT q.id::text FROM assessment.questions q WHERE q.bank_id = :bankId)
+                            OR EXISTS (SELECT 1 FROM assessment.paper_pool_members m
+                                        JOIN assessment.questions q ON q.id = m.question_id
+                                       WHERE m.paper_item_id = i.id AND q.bank_id = :bankId)
+                        UNION
+                        SELECT 'a grading override' FROM assessment.grading_overrides g
+                          JOIN assessment.questions q ON q.id = g.question_id WHERE q.bank_id = :bankId
+                        ORDER BY 1
+                        """)
+                .param("bank", bankId.toString())
+                .param("bankId", bankId)
+                .query(String.class)
+                .list();
+    }
+
+    /** Removes every version of every question in the bank (drafts first, so is_current/lineage order never matters). */
+    public int deleteQuestionsOfBank(UUID bankId) {
+        return jdbc.sql("DELETE FROM assessment.questions WHERE bank_id = :bankId").param("bankId", bankId).update();
+    }
 }

@@ -173,6 +173,6 @@ final class AssessmentMapping {
                     section.durationSeconds(), section.shuffleItems(), items));
         }
         return new PaperView(paper.id(), paper.title(), paper.ownerId(), paper.status(), paper.itemCount(),
-                paper.totalMarks(), paper.createdAt(), sections);
+                paper.totalMarks(), paper.createdAt(), sections, paper.archivedAt());
     }
 }

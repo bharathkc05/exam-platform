@@ -28,6 +28,9 @@ public class QuestionBank {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "archived_at")
+    private Instant archivedAt;
+
     @Version
     private Long version;
 
@@ -51,6 +54,21 @@ public class QuestionBank {
         }
         this.name = newName.trim();
         this.description = newDescription == null || newDescription.isBlank() ? null : newDescription.trim();
+    }
+
+    /** PRD QB-8 / PAP-5: hidden from lists and pickers; still valid wherever it is already used. */
+    public void archive(Instant now) {
+        if (archivedAt == null) {
+            archivedAt = now;
+        }
+    }
+
+    public void restore() {
+        archivedAt = null;
+    }
+
+    public Instant archivedAt() {
+        return archivedAt;
     }
 
     public boolean isOwnedBy(UUID userId) {

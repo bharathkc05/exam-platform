@@ -52,6 +52,9 @@ public class ExamPaper {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "archived_at")
+    private Instant archivedAt;
+
     @Version
     private Long version;
 
@@ -112,6 +115,21 @@ public class ExamPaper {
         requireDraft();
         this.status = PaperStatus.FROZEN;
         this.frozenAt = now;
+    }
+
+    /** PRD QB-8 / PAP-5: hidden from lists and pickers; still valid wherever it is already used. */
+    public void archive(Instant now) {
+        if (archivedAt == null) {
+            archivedAt = now;
+        }
+    }
+
+    public void restore() {
+        archivedAt = null;
+    }
+
+    public Instant archivedAt() {
+        return archivedAt;
     }
 
     public boolean isFrozen() {

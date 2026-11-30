@@ -9,7 +9,7 @@ import java.util.UUID;
 
 /** Examiner view of a paper with its structure and totals. */
 public record PaperView(UUID id, String title, UUID ownerId, PaperStatus status, int itemCount, BigDecimal totalMarks,
-                        Instant createdAt, List<Section> sections) {
+                        Instant createdAt, List<Section> sections, Instant archivedAt) {
 
     public PaperView {
         sections = List.copyOf(sections);

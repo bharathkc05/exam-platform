@@ -39,6 +39,8 @@ public final class ErrorCodes {
     // assessment (M3)
     public static final String QUESTION_NOT_DRAFT = "QUESTION_NOT_DRAFT";
     public static final String PAPER_FROZEN = "PAPER_FROZEN";
+    /** PRD QB-8: a bank whose questions a paper uses cannot be deleted (archive it instead). */
+    public static final String BANK_IN_USE = "BANK_IN_USE";
     public static final String PAPER_NOT_PUBLISHABLE = "PAPER_NOT_PUBLISHABLE";
 
     // delivery (M4)
