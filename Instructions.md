@@ -1,4 +1,4 @@
-# CLAUDE.md
+# Instructions.md
 
 Guidance for Claude Code (and humans) working in this repository. Read this first in every session.
 
